@@ -21,7 +21,7 @@ def _createPlayer(players:PlayerManager, args:list[str]) -> Response:
   return players.createPlayer(name)
 # End of _createPlayer()
 
-def _createAlias(players:PlayerManager, args:list[str]) -> list[Response]:
+def _createAlias(players:PlayerManager, args:list[str]) -> Response|list[Response]:
   """Registers the `PlayerManager.createAlias()` command.
   Args:
     players (PlayerManager): The PlayerManager that invokes the command.
@@ -30,13 +30,13 @@ def _createAlias(players:PlayerManager, args:list[str]) -> list[Response]:
     Response: A response consisting of a operation status code and a message that can be returned to the user.
   """
   try:
-    name, aliases, flags = Parser.paarseNameAliasesAndFlags(args)
+    name, aliases, flags = Parser.parseNameAliasesAndFlags(args)
   except SyntaxError as e:
     return Response(Status.BAD_REQUEST, e.msg)
   
   responses:list[Response] = []
   for alias in aliases:
-    responses.append(players.createAlias(name, alias, flags))
+    responses.append(players.createAlias(name, alias, *flags))
   return responses
 # End of _createAlias()
 
@@ -49,10 +49,10 @@ def _addPlayer(players:PlayerManager, args:list[str]) -> Response:
     Response: A response consisting of a operation status code and a message that can be returned to the user.
   """
   try:
-    name, flags = Parser.paarseNameAndFlags(args)
+    name, flags = Parser.parseNameAndFlags(args)
   except SyntaxError as e:
     return Response(Status.BAD_REQUEST, e.msg)
-  return players.addPlayer(name, flags)          
+  return players.addPlayer(name, *flags)          
 # End of _addPlayer()
 
 def _deletePlayer(players:PlayerManager, args:list[str]) -> Response:
@@ -64,10 +64,10 @@ def _deletePlayer(players:PlayerManager, args:list[str]) -> Response:
     Response: A response consisting of a operation status code and a message that can be returned to the user.
   """
   try:
-    name, flags = Parser.paarseNameAndFlags(args)
+    name, flags = Parser.parseNameAndFlags(args)
   except SyntaxError as e:
     return Response(Status.BAD_REQUEST, e.msg)
-  return players.deletePlayer(name, flags)
+  return players.deletePlayer(name, *flags)
 # End of _deletePlayer()
 
 def _deleteAlias(players:PlayerManager, args:list[str]) -> Response:
@@ -79,10 +79,10 @@ def _deleteAlias(players:PlayerManager, args:list[str]) -> Response:
     Response: A response consisting of a operation status code and a message that can be returned to the user.
   """
   try:
-    name, flags = Parser.paarseNameAndFlags(args)
+    name, flags = Parser.parseNameAndFlags(args)
   except SyntaxError as e:
     return Response(Status.BAD_REQUEST, e.msg)
-  return players.deleteAlias(name, flags)
+  return players.deleteAlias(name, *flags)
 # End of _deleteAlias()
 
 def _removePlayer(players:PlayerManager, args:list[str]) -> Response:
@@ -94,10 +94,10 @@ def _removePlayer(players:PlayerManager, args:list[str]) -> Response:
     Response: A response consisting of a operation status code and a message that can be returned to the user.
   """
   try:
-    name, flags = Parser.paarseNameAndFlags(args)
+    name, flags = Parser.parseNameAndFlags(args)
   except SyntaxError as e:
     return Response(Status.BAD_REQUEST, e.msg)
-  return players.removePlayer(name, flags)
+  return players.removePlayer(name, *flags)
 # End of _removePlayer()
 
 def _listPlayers(players:PlayerManager, args:list[str]) -> Response:
@@ -131,10 +131,10 @@ def _inspectPlayer(players:PlayerManager, args:list[str]) -> Response:
     Response: A response consisting of a operation status code and a message that can be returned to the user.
   """
   try:
-    name, flags = Parser.paarseNameAndFlags(args)
+    name, flags = Parser.parseNameAndFlags(args)
   except SyntaxError as e:
     return Response(Status.BAD_REQUEST, e.msg)
-  return players.inspectPlayer(name, flags)
+  return players.inspectPlayer(name, *flags)
 # End of _inspectPlayer()
 
 ## CONSTANTS ##

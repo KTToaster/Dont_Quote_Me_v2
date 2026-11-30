@@ -16,7 +16,7 @@ class Scraper():
   # End of __init__()
 
   ## PUBLIC METHODS ##
-  def scrapeQuotes(self, settings:Ruleset, players:dict[str,list[str]]) -> None:
+  def scrapeQuotes(self, settings:Ruleset, players:dict[str,set[str]]) -> None:
     """Collects all the valid quotes in a channel and stores them in a local NoSQL database.
     Args:
       settings (Ruleset): The settings the scraper should follow when scraping quotes
@@ -27,13 +27,14 @@ class Scraper():
     # TODO
   # End of scrapeQuotes()
 
-  def popQuote(self) -> Quote:
+  def popQuote(self) -> Quote | None:
     """Fetches a quote from the NoSQL database and removes it.
     Returns:
       Quote: Quote returned from the database
       Response: A response code indicating an error, with a message that can be returned to the user.
     """ 
     # TODO
+    return Quote("", "", "", 0)
   # End of getQuote()
 
   def clearQuotes(self) -> None:

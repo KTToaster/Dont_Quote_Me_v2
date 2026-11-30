@@ -32,7 +32,7 @@ class PlayerManager():
       Response: Whether or not the operation was successful, and a message that can be returned to the user.
     """
     # Check player can be added
-    if self.__matchPlayers(player, False, False, True):
+    if self.__matchPlayers(player, False, True):
       return Response(Status.BAD_REQUEST, f"Cannot add player as a player already has this name.")
     if len(self.allPlayers) > MAX_ACTIVE_PLAYERS:
       return Response(Status.FORBIDDEN, f"Maximum number of players reached. Max: {MAX_PLAYERS}.")
@@ -98,7 +98,7 @@ class PlayerManager():
     """
     message = ""
     # Find players matching the pattern
-    for player in self.__matchPlayers(pattern, "strict" in flags, raw="raw" in flags):
+    for player in self.__matchPlayers(pattern, "strict" in flags, "raw" in flags):
       # Remove Players
       self.allPlayers.pop(player)
       if player in self.activePlayers:
@@ -142,7 +142,7 @@ class PlayerManager():
       Response: Whether or not the operation was successful, and a message that can be returned to the user.
     """
     message = ""
-    for player in self.__matchPlayers(pattern, "strict" in flags, True, "raw" in flags):
+    for player in self.__matchPlayersActive(pattern, "strict" in flags, "raw" in flags):
       self.activePlayers.remove(player)
       message += f"Removed {player}.\n"
     if(message == ""):
@@ -171,7 +171,7 @@ class PlayerManager():
       Response: Whether or not the operation was successful, and a message that can be returned to the user.
     """
     message = ""
-    for player in self.__matchPlayers(pattern, "strict" in flags, raw="raw" in flags):
+    for player in self.__matchPlayers(pattern, "strict" in flags, "raw" in flags):
       message += f"{player}: {"Active" if player in self.activePlayers else "Inactive"}\n"
       message += f"AKA: {stringifyArray(self.allPlayers[player])}\n\n"
 
@@ -186,38 +186,48 @@ class PlayerManager():
       dict[str,set[str]]: The list of active players and their associated aliases.
     """
     res = {}
-    for player in self.activePlayers():
+    for player in self.activePlayers:
       res[player] = self.allPlayers[player]
     return res
   # End of getActivePlayers()
 
   ## PRIVATE METHODS ##
-  def __matchPlayers(self, pattern:str, strict:bool=False, activeOnly:bool=False, raw:bool=False) -> list[str]:
+  def __matchPlayers(self, pattern:str, strict:bool=False, raw:bool=False) -> set[str]:
     """Finds the players that match a given pattern (Case insensitive).
     Args:
       pattern (str): The pattern to match a name or alias to. Supports * and ? wildcards (see fnmatch).
       strict (bool): Whether or not to only match against names, not aliases. Defaults to False.
-      activeOnly (bool): Whether or not to only search for active players, Defaults to False.
       raw (bool): Whether or not to treat the pattern as a raw string. Defaults to False.
     Returns:
       list[str]: The names (dict keys) of all matching players.
     """
     pattern = pattern.lower() 
-    searching = self.activePlayers if activeOnly else searching = self.allPlayers
 
     if strict: # Search for names in keys
       if raw:
-        return [name.lower() for name in searching if name.lower == pattern]
-      return [name.lower() for name in searching if fnmatch(name.lower(), pattern)]
+        return {name.lower() for name in self.allPlayers if name.lower == pattern}
+      return {name.lower() for name in self.allPlayers if fnmatch(name.lower(), pattern)}
 
     # Search for names in alias
-    players = []
-    for name, aliases in searching.items():
+    players = set()
+    for name, aliases in self.allPlayers.items():
       if raw:
         if any(alias.lower() == pattern for alias in aliases):
-          players.append(name)
+          players.add(name)
       elif any(fnmatch(alias.lower(), pattern) for alias in aliases):
-          players.append(name)
+        players.add(name)
     return players
   # End of __matchPlayers()
+
+  def __matchPlayersActive(self, pattern:str, strict:bool=False, raw:bool=False) -> set[str]:
+    """Finds the active players that match a given pattern (Case insensitive).
+    Args:
+      pattern (str): The pattern to match a name or alias to. Supports * and ? wildcards (see fnmatch).
+      strict (bool): Whether or not to only match against names, not aliases. Defaults to False.
+      raw (bool): Whether or not to treat the pattern as a raw string. Defaults to False.
+    Returns:
+      list[str]: The names (dict keys) of all matching players.
+    """
+    return set()
+  # End of __matchPlayersActive()
 # End of PlayerManager

@@ -41,16 +41,22 @@ class StateManager():
     self.roundNumber += 1
     if self.roundNumber > self.settings.roundLimit:
       return self.endGame()
+
+    quote = self.scraper.popQuote()
+    if quote == None:
+      return self.endGame()
     
-    return Response(Status.OK, self.__lastQuoteToString() + f"Round {self.roundNumber}:\n\"" + self.lastQuote.quote + "\"")
-  # End of nextRound()
+    res = Response(Status.OK, self.__lastQuoteToString() + f"Round {self.roundNumber}:\n\"" + quote.quote + "\"")
+    self.lastQuote = quote
+    return res
+  # End of nextRound()q
   
   def endGame(self) -> Response:
     """Ends the current game, resetting the available quotes.
     Returns:
       Response: Whether or not the operation was successful, and a message that can be returned to the user.
     """
-    Scraper.clearQuotes()
+    self.scraper.clearQuotes()
     return Response(Status.OK, self.__lastQuoteToString() + "Game Over. Thank you for playing.")
   # End of endGame()
 

@@ -3,7 +3,7 @@ import asyncio
 import discord
 from os import getenv
 from time import time
-from typing import overload
+from typing import Any, Sequence, overload
 from discord.message import Message
 from dotenv import load_dotenv
 
@@ -24,23 +24,22 @@ class Bot(discord.Client):
   # End of __init__()
 
   ## PUBLIC METHODS ##
-  @overload
   async def on_ready(self) -> None:
     """Initialisation steps to make when the Bot connects to the Discord API.
     """
     print("Don't Quote Me Bot Online.\nKnown Clients: ")
-    print(stringifyArray(self.listClients()))
-    self.__checkCache()
+    print(stringifyArray(await self.listClients()))
+    botSync = asyncio.create_task(self.__checkCache(), name=f"botSync")
+    asyncio._register_task(botSync)
   # End of on_ready() 
 
-  @overload
   async def on_message(self, message:Message) -> None:
     """Receives a message from a discord server and delegates it to the appropriate client object.
     Args:
       message (Message): the message received from the discord server.
     """
     # Ignore own messages
-    if message.author.id == self.user.id:
+    if self.user != None and message.author.id == self.user.id:
       return
     
     print("Received Message:", " "*4, message) 
@@ -55,35 +54,39 @@ class Bot(discord.Client):
     message.content = message.content[commandIndex:]
 
     # Delegate to client
+    if message.guild == None:
+      raise Exception("Guild could not be retrieved.")
     guildID = message.guild.id
+
     if guildID in clientCache: # Check cache first to prevent wasted messages to the DB.
       clientCache[guildID].lastActivity = time()
-    elif guildID in self.listClients():
+    elif guildID in await self.listClients():
       self.cacheClient(guildID)
     else:
-      self.storeClient(guildID)
-      clientCache[guildID] = Client(guildID, False)
-    clientCache[guildID].on_message(message)
+      await self.storeClient(guildID)
+      clientCache[guildID] = Client(guildID)
+  
+    asyncio.ensure_future(clientCache[guildID].on_message(message))
   # End of on_message() 
 
   @staticmethod
-  def storeClient(clientID:int) -> None:
+  async def storeClient(clientID:int) -> None:
     """Stores a client in the game's database.
     Args:
       clientID (int): The ID of the client to store in the game's database. Should be the same as the guild ID provided by discord.
     """
-    Database.execute("INSERT INTO clients (guild_id, last_activity) VALUES (%s, %s)", (clientID, time()))
+    await Database.execute("INSERT INTO clients (guild_id, last_activity) VALUES (%s, %s)", (clientID, time()))
   # End of storeClient()
 
   @staticmethod
-  def deleteClient(clientID:int) -> None:
+  async def deleteClient(clientID:int) -> None:
     """Deletes a client currently stored in the game's database.
     Removes all reference of the client, including any objects that use it as a partial key.
     If the client is currently cached, it will also remove the client from the cache.
     Args:
       clientID (int): The ID of the client to remove from the game's database. Should be the same as the guild ID provided by discord.
     """
-    Database.execute("DELETE FROM clients WHERE guild_id = %s;", (clientID))
+    asyncio.ensure_future(Database.execute("DELETE FROM clients WHERE guild_id = %s;", (clientID,)))
     clientCache.pop(clientID) # Remove from cache as well
   # End of deleteClient()
   
@@ -100,15 +103,15 @@ class Bot(discord.Client):
   # End of cacheClient()
 
   @staticmethod
-  def uncacheClient(clientID:int) -> None:
+  async def uncacheClient(clientID:int) -> None:
     """Removes a client from the game's cache, but leaves it in the game's database.
     Args:
       clientID (int): The ID of the client to uncache. Should be the same as the guild ID provided by discord.
     """
     clientCache[clientID].deloadState()
-    clientCache[clientID].deloadSettings()
-    clientCache[clientID].deloadPlayers()
-    Database.execute("UPDATE clients SET last_activity = %s WHERE guild_id = %s", (clientCache[clientID].lastActivity, clientID))
+    await clientCache[clientID].deloadSettings()
+    await clientCache[clientID].deloadPlayers()
+    await Database.execute("UPDATE clients SET last_activity = %s WHERE guild_id = %s", (clientCache[clientID].lastActivity, clientID))
     clientCache.pop(clientID)
   # End of uncacheClient()
 
@@ -137,12 +140,12 @@ class Bot(discord.Client):
     return evictionCandidates[:toEvict]
   # End of getEvictionCandidates()
 
-  def listClients(self) -> list[int]:
+  async def listClients(self) -> list[int]:
     """Lists the IDs of all the clients in the database.
     Returns:
       list[int]: All the IDs of the clients in the database
     """
-    return Database.fetchAll("SELECT guild_id FROM clients")
+    return [id[0] for id in await Database.fetchAll("SELECT guild_id FROM clients")]
   # End of listClients()
 
   ## PRIVATE METHODS ##
@@ -150,9 +153,10 @@ class Bot(discord.Client):
     """Loads the Bot's API key from the .env file. 
     """
     if load_dotenv():
-      self.API_KEY = getenv("DISCORD_API_KEY")
-      if self.API_KEY == None:
+      API_KEY = getenv("DISCORD_API_KEY")
+      if API_KEY == None:
         raise NameError("DISCORD_API_KEY not found in .env file.")
+      self.API_KEY = API_KEY
       return
     raise FileNotFoundError("Could not find .env file.")
   # End of loadAPIKey()
@@ -163,7 +167,7 @@ class Bot(discord.Client):
     while True:
       overflow = self.getEvictionCandidates()[1:]
       for client in overflow:
-        clientCache.pop(client)
-      asyncio.sleep(120)
+        clientCache.pop(client.ID)
+      await asyncio.sleep(120)
   # End of __checkCache()
-# End of DQMBot
+# End of Botasyncio.sleep(120)

@@ -37,8 +37,8 @@ class SettingsManager():
       self.rulesets = {"Default": Ruleset(name="Default")}
       self.activeRuleset = "Default"
 
-    self.rulesets = rulesets
-    if activeRuleset in rulesets: 
+    self.rulesets = rulesets or {}
+    if activeRuleset in self.rulesets: 
       self.activeRuleset = self.rulesets[activeRuleset].name
     else:
       self.activeRuleset = self.rulesets["Default"].name
@@ -54,9 +54,9 @@ class SettingsManager():
       Response: Whether or not the operation was successful, and a message that can be returned to the user.
     """
     if name == None or name == "":
-      self.getActiveRuleset() = self.getActiveRuleset()
+      self.rulesets[self.activeRuleset] = self.getActiveRuleset()
       return Response(Status.OK, f"Updated \"{self.activeRuleset}\" to current rules.")
-    if not name in self.rulesets and self.rulesets+1 > MAX_RULESETS:
+    if not name in self.rulesets and len(self.rulesets)+1 > MAX_RULESETS:
       return Response(Status.FORBIDDEN, f"Could not create new ruleset \"{name}\" from current rules as the maximum number of rulesets ({MAX_RULESETS}) has been reached.")
     self.rulesets[name] = self.getActiveRuleset()
     return Response(Status.OK, f"Updated \"{self.activeRuleset}\" to current rules.")
@@ -119,7 +119,7 @@ class SettingsManager():
     """
     # TODO
     message = f"{self.getActiveRuleset()}\n"
-    return Response(Response.OK, message)
+    return Response(Status.OK, message)
   # End of inspectRuleset()
 
   def setQuoteChannel(self, channel:str) -> Response:
@@ -158,7 +158,8 @@ class SettingsManager():
     """
     self.getActiveRuleset().allowAliases = allow
     if allow:
-      return Response(Status.OK, )
+      return Response(Status.OK, f"Aliases Allowed.")
+    return Response(Status.OK, f"Aliases Disallowed.")
   # End of allowAliases()
 
   def setScrapeFrom(self, scrapeFrom:int|None) -> Response:
@@ -172,7 +173,7 @@ class SettingsManager():
       self.getActiveRuleset().scrapeFrom = -1
       return Response(Status.OK, "Scraping from 0000-01-01 00:00:00")
     self.getActiveRuleset().scrapeFrom = scrapeFrom
-    return Status(Status.OK, f"Scraping from {dt.fromtimestamp(scrapeFrom).strftime('%Y-%m-%d %H:%M:%S')}.") 
+    return Response(Status.OK, f"Scraping from {dt.fromtimestamp(scrapeFrom).strftime('%Y-%m-%d %H:%M:%S')}.") 
   # End of setScrapeFrom()
 
   def setScrapeTo(self, scrapeTo:int|None) -> Response:
@@ -186,7 +187,7 @@ class SettingsManager():
       self.getActiveRuleset().scrapeTo = -1
       return Response(Status.OK, "Scraping to 9999-12-31 23:59:59")
     self.getActiveRuleset().scrapeTo = scrapeTo
-    return Status(Status.OK, f"Scraping to {dt.fromtimestamp(scrapeTo).strftime('%Y-%m-%d %H:%M:%S')}.")
+    return Response(Status.OK, f"Scraping to {dt.fromtimestamp(scrapeTo).strftime('%Y-%m-%d %H:%M:%S')}.")
   # End of setScrapeTo()
 
   def setScrapeBetween(self, scrapeFrom:int|None, scrapeTo:int|None) -> Response:
@@ -197,9 +198,9 @@ class SettingsManager():
     Returns:
       Response: Whether or not the operation was successful, and a message that can be returned to the user.
     """
-    f = scrapeFrom(scrapeFrom)
-    t = scrapeTo(scrapeTo)
-    return Response(Status.OK, f + "\n" + t)
+    f = self.setScrapeFrom(scrapeFrom)
+    t = self.setScrapeTo(scrapeTo)
+    return Response(Status.OK, f.message + "\n" + t.message)
   # End of setScrapeBetween()
 
   def getActiveRuleset(self) -> Ruleset:

@@ -30,8 +30,8 @@ class Response():
   """A dataclass object that holds a success/error code of a response, and a message that can be returned to the user. 
   """
   ## VALUES ##
-  status:Status # The code that the operation responds with.
-  message:Any   # The message attached to the code.
+  status:Status   # The code that the operation responds with.
+  message:Any=""  # The message attached to the code.
 
   def responseString(self) -> str:
     """Formats the response to show both the code and the message.

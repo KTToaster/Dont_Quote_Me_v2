@@ -106,7 +106,8 @@ class Parser():
     Returns:
       int: The unix timestamp parsed by the function.
     """
-    pass
+    # TODO
+    return -1
   # End of parseDateTime()
 
   @staticmethod

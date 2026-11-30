@@ -143,7 +143,7 @@ def _deleteRuleset(settings:SettingsManager, args:list[str]) -> Response:
     name, flags = Parser.parseNameAndFlags(args)
   except SyntaxError as e:
     return Response(Status.BAD_REQUEST, e.msg)
-  return settings.deleteRuleset(name, flags)
+  return settings.deleteRuleset(name, *flags)
 # End of _deleteRuleset()
 
 def _listRulesets(settings:SettingsManager, args:list[str]) -> Response:

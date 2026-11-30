@@ -1,6 +1,7 @@
 ## IMPORTS ##
 import shlex
 import asyncio
+from discord.abc import MessageableChannel
 from discord.message import Message
 from discord.channel import TextChannel
 from time import time
@@ -23,14 +24,14 @@ class Client():
   """Handles communication for a specific guild/Discord server.
   """
   ## VALUES ##
-  ID:int                    # The ID of the guild that is being communicated with.
-  players:PlayerManager     # The object that handles the players for this guild.
-  settings:SettingsManager  # The object that handles the settings for this guild.
-  state:StateManager        # The object that handles the game state for this guild.
-  scraper:Scraper           # The object that can scrape this guild.
-  lastActivity:float        # The last time the guild was communicated with. 
-  __playersSynced:bool      # Whether or not the PlayerManager has already been synchronised during the loop.
-  __settingsSynced:bool     # Whether or not the SettingsManager has already been synchronised during the loop.
+  ID:int                          # The ID of the guild that is being communicated with.
+  players:PlayerManager | None    # The object that handles the players for this guild.
+  settings:SettingsManager | None # The object that handles the settings for this guild.
+  state:StateManager | None       # The object that handles the game state for this guild.
+  scraper:Scraper                 # The object that can scrape this guild.
+  lastActivity:float              # The last time the guild was communicated with. 
+  __playersSynced:bool            # Whether or not the PlayerManager has already been synchronised during the loop.
+  __settingsSynced:bool           # Whether or not the SettingsManager has already been synchronised during the loop.
 
   
   ## CONSTRUCTOR ##
@@ -38,11 +39,11 @@ class Client():
     """Creates a Client Object.
     Args:
       id (int): The ID of the guild that is being communicated with.
-      loadVals (bool, optional): whether or not the client should load it's values from the database. Defaults to True.
     """
     self.ID = id
     self.lastActivity = time()
-    self.__sync()
+    clientSync = asyncio.create_task(self.__sync(), name=f"clientSync_{self.ID}")
+    asyncio._register_task(clientSync)
   # End of __init__()
   
   
@@ -55,7 +56,7 @@ class Client():
     # Get commands and params
     tokens = shlex.split(message.content)[1:]
     if len(tokens) == 0:
-      self.sendMessage(message.channel, _help())
+      asyncio.ensure_future(self.sendMessage(message.channel, _help([])))
       return
     self.lastActivity = time()
     tokens[0] = tokens[0].lower()
@@ -64,66 +65,52 @@ class Client():
       res = handler(tokens[1:])
     elif (handler := PLAYER_REGISTER.get(tokens[0])) != None:
       if(self.state == None):
-        res = handler(self.__getPlayers(), tokens[1:])
+        res = handler(await self.__getPlayers(), tokens[1:])
       else:
-        res = Status(Status.FORBIDDEN, "Player details cannot be modified during a game. Use /end to end the current session and modify players.")
+        res = Response(Status.FORBIDDEN, "Player details cannot be modified during a game. Use /end to end the current session and modify players.")
     elif (handler := SETTINGS_REGISTER.get(tokens[0])) != None:
       if(self.state == None):
-        res = handler(self.__getSettings(), tokens[1:])
+        res = handler(await self.__getSettings(), tokens[1:])
       else:
-        res = Status(Status.FORBIDDEN, "Settings cannot be modified during a game. Use /end to end the current session and modify settings.")
+        res = Response(Status.FORBIDDEN, "Settings cannot be modified during a game. Use /end to end the current session and modify settings.")
     elif (handler := STATE_REGISTER.get(tokens[0])) != None:
-      res = handler(self.__getState())
-      if  tokens[0] == "/end" and res.status == 200:
-        self.__deloadState()
+      res = handler(await self.__getState())
+      if tokens[0] == "/end" and res.status == 200:
+        self.deloadState()
     else:
       res = Response(Status.BAD_REQUEST, f"Unknown command \"{tokens[0]}\". Use /help for a list of commands.")
       
-    if type(res) == list[Status]:
+    if isinstance(res, list):
       for r in res:
-        self.sendMessage(message.channel, r)
+        asyncio.ensure_future(self.sendMessage(message.channel, r))
     else:
-      self.sendMessage(message.channel, res)
+      asyncio.ensure_future(self.sendMessage(message.channel, res)) # TODO: Fix Pylance
   # End of on_message()
 
-  async def sendMessage(self, channel:TextChannel, message:Response) -> None:
+  async def sendMessage(self, channel:MessageableChannel, message:Response) -> None:
     """Sends a message to the discord guid associated with this client. 
     Args:
       channel (TextChannel): The channel to send the message to.
       message (Response): The message to send to the channel.
     """
-    channel.send(message.message)
+    asyncio.ensure_future(channel.send(message.message))
   # End of sendMessage()
 
-  def deloadPlayers(self) -> None:
+  async def deloadPlayers(self) -> None:
     """Saves the cached PlayerManager to the Database and removes it from memory.
     """
     if self.players == None:
       return
-    playerVals = []
-    aliasVals = []
-    for name, aliases in self.players.allPlayers.items():
-      playerVals.append((self.ID, name, name in self.players.activePlayers))
-      for alias in aliases:
-        aliasVals.append((self.ID, alias, name))
-    Database.execute("DELETE FROM players WHERE guild_id = %s", (self.ID), commit=False)
-    if playerVals != []:
-      Database.executeMany("""INSERT INTO players 
-      (guild_id, player_name, is_active) 
-      VALUES (%s, %s, %s);""", playerVals, False)
-    if aliasVals != []:
-      Database.executeMany("""INSERT INTO aliases 
-      (guild_id, alias_name, player_name) 
-      VALUES (%s, %s, %s);""", aliasVals)
+    await self.__syncPlayers()
     self.players = None
   # End of __deloadPlayers()
 
-  def deloadSettings(self) -> None:
+  async def deloadSettings(self) -> None:
     """Saves the cached SettingsManager to the Database and removes it from memory.
     """
     if self.settings == None:
       return
-    self.__syncSettings()
+    await self.__syncSettings()
     self.settings = None
   # End of __deloadSettings()
 
@@ -132,7 +119,7 @@ class Client():
   # End of __deloadState()
 
   ## PRIVATE METHODS ##
-  def __getPlayers(self) -> PlayerManager:
+  async def __getPlayers(self) -> PlayerManager:
     """Returns the current PlayerManager for this Client. 
     If the PlayerManager is not cached, it will load it from the database and cache it.
     If there is no PlayerManager in the database, it will create a new one and cache it.
@@ -141,11 +128,23 @@ class Client():
     """
     if self.players != None:
       return self.players
-    self.__syncPlayers()
+    allPlayers:dict[str,set[str]] = {}
+    activePlayers = set()
+    for name, is_active, alias in await Database.fetchAll(
+    """SELECT p.player_name, p.is_active, a.alias_name 
+    FROM players AS p LEFT JOIN aliases AS a 
+    ON a.guild_id = p.guild_id AND a.player_name = p.player_name 
+    WHERE p.guild_id = %s""", (self.ID,)):
+      if name not in allPlayers:
+        allPlayers[name] = {name}
+      allPlayers[name].add(alias)
+      if is_active:
+        activePlayers.add(name)
+    self.players = PlayerManager(allPlayers, activePlayers)
     return self.players
   # End of __getPlayers()
 
-  def __getSettings(self) -> SettingsManager:
+  async def __getSettings(self) -> SettingsManager:
     """Returns the current SettingsManager for this Client. 
     If the SettingsManager is not cached, it will load it from the database and cache it.
     If there is no SettingsManager in the database, it will create a new one and cache it.
@@ -156,7 +155,7 @@ class Client():
       return self.settings
     rulesets:dict[str,Ruleset] = {}
     activeRuleset = "Default"
-    for name, isActive, roundLimit, gameType, allowAliases, quotesChannel, scrapeFrom, scrapeTo in Database.fetchAll(
+    for name, isActive, roundLimit, gameType, allowAliases, quotesChannel, scrapeFrom, scrapeTo in await Database.fetchAll(
     "SELECT * FROM rulesets WHERE guild_id = %s", (self.ID,)):
       rulesets[name] = Ruleset(quotesChannel, name, roundLimit, GameType(gameType), allowAliases, scrapeFrom, scrapeTo)
       if isActive:
@@ -165,7 +164,7 @@ class Client():
     return self.settings
   # End of __getSettings()
 
-  def __getState(self) -> StateManager:
+  async def __getState(self) -> StateManager:
     """Returns the current StateManager for this Client.
     Un-caches the current PlayerManager and SettingsManager, as they cannot be accessed during gameplay.
     Returns:
@@ -173,41 +172,47 @@ class Client():
     """
     if self.state != None:
       return self.state
-    self.state = StateManager(self.ID,  self.__getSettings().getActiveRuleset(), self.__getPlayers().getActivePlayers())
-    self.__deloadPlayers()
-    self.__deloadSettings()
+    self.state = StateManager(self.ID, (await self.__getSettings()).getActiveRuleset(), (await self.__getPlayers()).getActivePlayers())
+    await self.deloadPlayers()
+    await self.deloadSettings()
     return self.state
   # End of __getState()
 
-  def __syncPlayers(self) -> None:
+  async def __syncPlayers(self, ) -> None:
     """Updates the database with the changes made to the cache PlayerManager object. 
     """
-    allPlayers:dict[str,set[str]] = {}
-    activePlayers = set()
-    for name, is_active, alias in Database.fetchAll(
-    """SELECT p.player_name, p.is_active, a.alias_name 
-    FROM players AS p LEFT JOIN aliases AS a 
-    ON a.guild_id = p.guild_id AND a.player_name = p.player_name 
-    WHERE p.guild_id = %s""", (self.ID)):
-      if name not in allPlayers:
-        allPlayers[name] = {name}
-      allPlayers[name].add(alias)
-      if is_active:
-        activePlayers.add(name)
-    self.players = PlayerManager(allPlayers, activePlayers)
+    if self.players == None:
+      return
+    playerVals = []
+    aliasVals = []
+    for name, aliases in self.players.allPlayers.items():
+      playerVals.append((self.ID, name, name in self.players.activePlayers))
+      for alias in aliases:
+        aliasVals.append((self.ID, alias, name))
+    await Database.execute("DELETE FROM players WHERE guild_id = %s", (self.ID,), commit=False)
+    if playerVals != []:
+      await Database.executeMany("""INSERT INTO players 
+      (guild_id, player_name, is_active) 
+      VALUES (%s, %s, %s);""", playerVals, False)
+    if aliasVals != []:
+      asyncio.ensure_future(Database.executeMany("""INSERT INTO aliases 
+      (guild_id, alias_name, player_name) 
+      VALUES (%s, %s, %s);""", aliasVals))
     self.__playersSynced = True
   # End of __syncPlayers()
 
-  def __syncSettings(self) -> None:
+  async def __syncSettings(self) -> None:
     """Updates the database with the changes made to the cache SettingsManager object. 
     """
+    if self.settings == None:
+      return
     rulesetVals = []
     for name, ruleset in self.settings.rulesets.items():
       rulesetVals.append((self.ID, name, name==self.settings.activeRuleset, ruleset.roundLimit, ruleset.gameType.value, ruleset.allowAliases, ruleset.quotesChannel, ruleset.scrapeFrom, ruleset.scrapeTo))
-    Database.execute("DELETE FROM rulesets WHERE guild_id = %s;", (self.ID), commit=False)
-    Database.executeMany("""INSERT INTO rulesets 
+    await Database.execute("DELETE FROM rulesets WHERE guild_id = %s;", (self.ID,), commit=False)
+    asyncio.ensure_future(Database.executeMany("""INSERT INTO rulesets 
     (guild_id, ruleset_name, is_active, round_limit, game_type, strict_names, channel_id, scrape_from, scrape_to) 
-    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s);""", rulesetVals)
+    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s);""", rulesetVals))
     self.__settingsSynced = True
   # End of __syncSettings()
 
@@ -215,11 +220,11 @@ class Client():
     """Periodically updates the database with the changes made to the cached objects.
     """
     while True:
-      asyncio.sleep(SYNC_TIMER)
+      await asyncio.sleep(SYNC_TIMER)
       if not self.__playersSynced:
-        self.__syncPlayers()
+        asyncio.ensure_future(self.__syncPlayers())
       if not self.__settingsSynced:
-        self.__syncSettings()
+        asyncio.ensure_future(self.__syncSettings())
       self.__playersSynced = False
       self.__settingsSynced = False
   # End of __sync()
