@@ -1,12 +1,13 @@
 ## IMPORTS ##
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
+from typing import Any
 
 from App.Command_Manager.Parser import Parser
 from App.Game_Manager.PlayerManager import PlayerManager
 from App.Helpers.Response import Response, Status
 
 ## STATIC METHODS ##
-def _createPlayer(players:PlayerManager, args:list[str]) -> Response:
+async def _createPlayer(players:PlayerManager, args:list[str]) -> Response:
   """Registers the `PlayerManager.createPlayer()` command.
   Args:
     players (PlayerManager): The PlayerManager that invokes the command.
@@ -18,10 +19,10 @@ def _createPlayer(players:PlayerManager, args:list[str]) -> Response:
     name = args[0]
   except:
     return Response(Status.BAD_REQUEST, "No Name Given.")  
-  return players.createPlayer(name)
+  return await players.createPlayer(name)
 # End of _createPlayer()
 
-def _createAlias(players:PlayerManager, args:list[str]) -> Response|list[Response]:
+async def _createAlias(players:PlayerManager, args:list[str]) -> Response|list[Response]:
   """Registers the `PlayerManager.createAlias()` command.
   Args:
     players (PlayerManager): The PlayerManager that invokes the command.
@@ -36,11 +37,11 @@ def _createAlias(players:PlayerManager, args:list[str]) -> Response|list[Respons
   
   responses:list[Response] = []
   for alias in aliases:
-    responses.append(players.createAlias(name, alias, *flags))
+    responses.append(await players.createAlias(name, alias, *flags))
   return responses
 # End of _createAlias()
 
-def _addPlayer(players:PlayerManager, args:list[str]) -> Response:
+async def _addPlayer(players:PlayerManager, args:list[str]) -> Response:
   """Registers the `PlayerManager.addPlayer()` command.
   Args:
     players (PlayerManager): The PlayerManager that invokes the command.
@@ -52,10 +53,10 @@ def _addPlayer(players:PlayerManager, args:list[str]) -> Response:
     name, flags = Parser.parseNameAndFlags(args)
   except SyntaxError as e:
     return Response(Status.BAD_REQUEST, e.msg)
-  return players.addPlayer(name, *flags)          
+  return await players.addPlayer(name, *flags)          
 # End of _addPlayer()
 
-def _deletePlayer(players:PlayerManager, args:list[str]) -> Response:
+async def _deletePlayer(players:PlayerManager, args:list[str]) -> Response:
   """Registers the `PlayerManager.deletePlayer()` command.
   Args:
     players (PlayerManager): The PlayerManager that invokes the command.
@@ -67,10 +68,10 @@ def _deletePlayer(players:PlayerManager, args:list[str]) -> Response:
     name, flags = Parser.parseNameAndFlags(args)
   except SyntaxError as e:
     return Response(Status.BAD_REQUEST, e.msg)
-  return players.deletePlayer(name, *flags)
+  return await players.deletePlayer(name, *flags)
 # End of _deletePlayer()
 
-def _deleteAlias(players:PlayerManager, args:list[str]) -> Response:
+async def _deleteAlias(players:PlayerManager, args:list[str]) -> Response:
   """Registers the `PlayerManager.deleteAlias()` command.
   Args:
     players (PlayerManager): The PlayerManager that invokes the command.
@@ -82,10 +83,10 @@ def _deleteAlias(players:PlayerManager, args:list[str]) -> Response:
     name, flags = Parser.parseNameAndFlags(args)
   except SyntaxError as e:
     return Response(Status.BAD_REQUEST, e.msg)
-  return players.deleteAlias(name, *flags)
+  return await players.deleteAlias(name, *flags)
 # End of _deleteAlias()
 
-def _removePlayer(players:PlayerManager, args:list[str]) -> Response:
+async def _removePlayer(players:PlayerManager, args:list[str]) -> Response:
   """Registers the `PlayerManager.removePlayer()` command.
   Args:
     players (PlayerManager): The PlayerManager that invokes the command.
@@ -97,10 +98,10 @@ def _removePlayer(players:PlayerManager, args:list[str]) -> Response:
     name, flags = Parser.parseNameAndFlags(args)
   except SyntaxError as e:
     return Response(Status.BAD_REQUEST, e.msg)
-  return players.removePlayer(name, *flags)
+  return await players.removePlayer(name, *flags)
 # End of _removePlayer()
 
-def _listPlayers(players:PlayerManager, args:list[str]) -> Response:
+async def _listPlayers(players:PlayerManager, args:list[str]) -> Response:
   """Registers the `PlayerManager.listPlayers()` command.
   Args:
     players (PlayerManager): The PlayerManager that invokes the command.
@@ -108,10 +109,10 @@ def _listPlayers(players:PlayerManager, args:list[str]) -> Response:
   Returns:
     Response: A response consisting of a operation status code and a message that can be returned to the user.
   """
-  return players.listPlayers()
+  return await players.listPlayers()
 # End of _listPlayers() 
 
-def _listActive(players:PlayerManager, args:list[str]) -> Response:
+async def _listActive(players:PlayerManager, args:list[str]) -> Response:
   """Registers the `PlayerManager.listActive()` command.
   Args:
     players (PlayerManager): The PlayerManager that invokes the command.
@@ -119,10 +120,10 @@ def _listActive(players:PlayerManager, args:list[str]) -> Response:
   Returns:
     Response: A response consisting of a operation status code and a message that can be returned to the user.
   """
-  return players.listActivePlayers()
+  return await players.listActivePlayers()
 # End of _listActive()
 
-def _inspectPlayer(players:PlayerManager, args:list[str]) -> Response:
+async def _inspectPlayer(players:PlayerManager, args:list[str]) -> Response:
   """Registers the `PlayerManager.inspectPlayer()` command.
   Args:
     players (PlayerManager): The PlayerManager that invokes the command.
@@ -134,11 +135,11 @@ def _inspectPlayer(players:PlayerManager, args:list[str]) -> Response:
     name, flags = Parser.parseNameAndFlags(args)
   except SyntaxError as e:
     return Response(Status.BAD_REQUEST, e.msg)
-  return players.inspectPlayer(name, *flags)
+  return await players.inspectPlayer(name, *flags)
 # End of _inspectPlayer()
 
 ## CONSTANTS ##
-PLAYER_REGISTER: dict[str,Callable[[PlayerManager, list[str]], Response|list[Response]]] = {
+PLAYER_REGISTER: dict[str,Callable[[PlayerManager, list[str]], Coroutine[Any,Any,Response]|Coroutine[Any,Any,Response|list[Response]]]] = {
   "/createplayer":_createPlayer,
   "/createalias":_createAlias,
   "/addplayer":_addPlayer,

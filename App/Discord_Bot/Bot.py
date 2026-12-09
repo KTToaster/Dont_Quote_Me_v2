@@ -16,21 +16,57 @@ class Bot(discord.Client):
   """The Discord Bot that interacts with the API.
   """
   ## VALUES ##
-  API_KEY:str     # The API Key associated with the Discord Bot.
+  API_KEY:str                           # The API Key associated with the Discord self.
+  clientCache:dict[int, Client]         # The clients that are currently active.
+  __cacheLoop:asyncio.Task[None] | None # The Task that the checkCache() function runs in.
+  __cacheLock:asyncio.Lock | None       # The Lock that ensures the clientCache is not modified concurrently.
 
   ## CONSTRUCTOR ##
   def __init__(self):
     self.__loadAPIKey()
+    self.clientCache = {}
+    self.__cacheLoop = None
+    self.__cacheLock = None
+
+    super().__init__(intents=discord.Intents.default())
   # End of __init__()
 
-  ## PUBLIC METHODS ##
+  ## ACCESSORS ##
+  def getCacheLock(self) -> asyncio.Lock:
+    """Retrieves the lock that ensures the cache is not modified concurrently.
+    Returns:
+      asyncio.Lock: The lock that ensures the cache is not modified concurrently.
+    """
+    if self.__cacheLock == None:
+      self.__cacheLock = asyncio.Lock()
+    return self.__cacheLock
+  # End of __getCacheLock()
+
+  ## PARENT METHODS ##
+  async def setup_hook(self) -> None:
+    if self.__cacheLoop is None or self.__cacheLoop.done():
+        self.__cacheLoop = asyncio.create_task(self.__checkCache(), name="cacheLoop")
+    return await super().setup_hook()
+  # End of setup_hook
+
+  async def close(self) -> None:
+    """Stops the `__checkCache()` Task and closes the connection with the Discord Bot.
+    """
+    if self.__cacheLoop != None:
+      self.__cacheLoop.cancel()
+      try:
+        await self.__cacheLoop
+      except asyncio.CancelledError:
+        pass
+      self.__cacheLoop = None
+    await super().close()
+  # End of closeConnection()
+
   async def on_ready(self) -> None:
     """Initialisation steps to make when the Bot connects to the Discord API.
     """
     print("Don't Quote Me Bot Online.\nKnown Clients: ")
     print(stringifyArray(await self.listClients()))
-    botSync = asyncio.create_task(self.__checkCache(), name=f"botSync")
-    asyncio._register_task(botSync)
   # End of on_ready() 
 
   async def on_message(self, message:Message) -> None:
@@ -56,21 +92,12 @@ class Bot(discord.Client):
     # Delegate to client
     if message.guild == None:
       raise Exception("Guild could not be retrieved.")
-    guildID = message.guild.id
 
-    if guildID in clientCache: # Check cache first to prevent wasted messages to the DB.
-      clientCache[guildID].lastActivity = time()
-    elif guildID in await self.listClients():
-      self.cacheClient(guildID)
-    else:
-      await self.storeClient(guildID)
-      clientCache[guildID] = Client(guildID)
-  
-    asyncio.ensure_future(clientCache[guildID].on_message(message))
+    await (await self.cacheClient(message.guild.id)).on_message(message)
   # End of on_message() 
 
-  @staticmethod
-  async def storeClient(clientID:int) -> None:
+  ## PUBLIC METHODS ##
+  async def storeClient(self, clientID:int) -> None:
     """Stores a client in the game's database.
     Args:
       clientID (int): The ID of the client to store in the game's database. Should be the same as the guild ID provided by discord.
@@ -78,45 +105,50 @@ class Bot(discord.Client):
     await Database.execute("INSERT INTO clients (guild_id, last_activity) VALUES (%s, %s)", (clientID, time()))
   # End of storeClient()
 
-  @staticmethod
-  async def deleteClient(clientID:int) -> None:
+  async def deleteClient(self, clientID:int) -> None:
     """Deletes a client currently stored in the game's database.
     Removes all reference of the client, including any objects that use it as a partial key.
     If the client is currently cached, it will also remove the client from the cache.
     Args:
       clientID (int): The ID of the client to remove from the game's database. Should be the same as the guild ID provided by discord.
     """
-    asyncio.ensure_future(Database.execute("DELETE FROM clients WHERE guild_id = %s;", (clientID,)))
-    clientCache.pop(clientID) # Remove from cache as well
+    await Database.execute("DELETE FROM clients WHERE guild_id = %s;", (clientID,))
+    async with self.getCacheLock():    
+      self.clientCache.pop(clientID, None) # Remove from cache as well
   # End of deleteClient()
   
-  @staticmethod
-  def cacheClient(clientID:int) -> None:
+  async def cacheClient(self, clientID:int) -> Client:
     """Moves a client from the game's database into the cache.
     If the client is already in the cache, it resets it's timer.
+    If the client does not exist, it creates it.
     Args:
       clientID (int): The ID of the client to cache. Should be the same as the guild ID provided by discord.
     """
-    if clientID not in clientCache:
-      clientCache[clientID] = Client(clientID)
-    clientCache[clientID].lastActivity = time()
+    async with self.getCacheLock():
+      if clientID not in self.clientCache: # Check cache first to prevent wasted messages to the DB.
+        if clientID in await self.listClients():
+          self.clientCache[clientID] = Client(clientID)
+        else:
+          await self.storeClient(clientID)
+          self.clientCache[clientID] = Client(clientID)
+      self.clientCache[clientID].lastActivity = time()
+      return self.clientCache[clientID]
   # End of cacheClient()
 
-  @staticmethod
-  async def uncacheClient(clientID:int) -> None:
+  async def uncacheClient(self, clientID:int) -> None:
     """Removes a client from the game's cache, but leaves it in the game's database.
     Args:
       clientID (int): The ID of the client to uncache. Should be the same as the guild ID provided by discord.
     """
-    clientCache[clientID].deloadState()
-    await clientCache[clientID].deloadSettings()
-    await clientCache[clientID].deloadPlayers()
-    await Database.execute("UPDATE clients SET last_activity = %s WHERE guild_id = %s", (clientCache[clientID].lastActivity, clientID))
-    clientCache.pop(clientID)
+    async with self.getCacheLock():
+      await self.clientCache[clientID].deloadState()
+      await self.clientCache[clientID].deloadSettings()
+      await self.clientCache[clientID].deloadPlayers()
+      await Database.execute("UPDATE clients SET last_activity = %s WHERE guild_id = %s", (self.clientCache[clientID].lastActivity, clientID))
+      self.clientCache.pop(clientID)
   # End of uncacheClient()
 
-  @staticmethod
-  def getEvictionCandidates() -> list[Client]:
+  async def getEvictionCandidates(self) -> list[Client]:
     """Returns the oldest objects in the cache until there is enough space to add a new client.
     The oldest objects are not deleted by this function, and should be removed by the calling function as necessary.
     Removes any objects past their timeout, prior to finding the list of eviction candidates.
@@ -125,17 +157,17 @@ class Bot(discord.Client):
     """
     # Remove anything timed out.
     timedOut:list[int] = []
-    for id, client in clientCache.items():
+    for id, client in self.clientCache.items():
       if time() - client.lastActivity > CACHE_TIMEOUT:
         timedOut.append(id) # Store timed out and delete after the dict has been iterated through - prevents RunTimeErrors.
     for id in timedOut:
-      clientCache.pop(id)
+      await self.uncacheClient(id)
 
     # Find eviction candidates.
-    toEvict = len(clientCache) - (CACHE_LENGTH - 1)
+    toEvict = len(self.clientCache) - (CACHE_LENGTH - 1)
     if toEvict <= 0: # Check if eviction is needed.
       return []
-    evictionCandidates = sorted(clientCache.values(), key=lambda client: client.lastActivity)
+    evictionCandidates = sorted(self.clientCache.values(), key=lambda client: client.lastActivity)
       
     return evictionCandidates[:toEvict]
   # End of getEvictionCandidates()
@@ -165,9 +197,12 @@ class Bot(discord.Client):
     """Periodically checks the cache for overflows and timed-out Clients.
     """
     while True:
-      overflow = self.getEvictionCandidates()[1:]
+      await asyncio.sleep(CACHE_TIMER)
+      overflow = (await self.getEvictionCandidates())[:-1]
       for client in overflow:
-        clientCache.pop(client.ID)
-      await asyncio.sleep(120)
+        try:
+          await self.uncacheClient(client.ID)
+        except:
+          print(f"Error uncaching Client: {client.ID}.")
   # End of __checkCache()
-# End of Botasyncio.sleep(120)
+# End of Bot
