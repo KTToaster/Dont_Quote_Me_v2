@@ -10,7 +10,7 @@ from App.Command_Manager.Help_Registry import HELP_REGISTER, _help
 from App.Command_Manager.Player_Registry import PLAYER_REGISTER
 from App.Command_Manager.Settings_Registry import SETTINGS_REGISTER
 from App.Command_Manager.State_Registry import STATE_REGISTER
-from App.Database import Database
+from App.Database.Connector import Connector
 from App.Discord_Bot import SYNC_TIMER
 from App.Discord_Bot.Scraper import Scraper
 from App.Game_Manager.SettingsManager import Ruleset, SettingsManager
@@ -50,7 +50,7 @@ class Client():
     self.__playersSynced = True
     self.__settingsSynced = True
     
-    if self.__syncTask == None or self.__syncTask.done():
+    if self.__syncTask is None or self.__syncTask.done():
       self.__syncTask = asyncio.create_task(self.__sync(), name=f"sync_{self.ID}")
   # End of __init__()
   
@@ -67,19 +67,19 @@ class Client():
       return
     tokens[0] = tokens[0].lower()
 
-    if (handler := HELP_REGISTER.get(tokens[0])) != None:
+    if (handler := HELP_REGISTER.get(tokens[0])) is not None:
       res = handler(tokens[1:])
-    elif (handler := PLAYER_REGISTER.get(tokens[0])) != None:
-      if(self.state == None):
+    elif (handler := PLAYER_REGISTER.get(tokens[0])) is not None:
+      if(self.state is None):
         res = await handler(await self.__getPlayers(), tokens[1:])
       else:
         res = Response(Status.FORBIDDEN, "Player details cannot be modified during a game. Use /end to end the current session and modify players.")
-    elif (handler := SETTINGS_REGISTER.get(tokens[0])) != None:
-      if(self.state == None):
+    elif (handler := SETTINGS_REGISTER.get(tokens[0])) is not None:
+      if(self.state is None):
         res = await handler(await self.__getSettings(), tokens[1:])
       else:
         res = Response(Status.FORBIDDEN, "Settings cannot be modified during a game. Use /end to end the current session and modify settings.")
-    elif (handler := STATE_REGISTER.get(tokens[0])) != None:
+    elif (handler := STATE_REGISTER.get(tokens[0])) is not None:
       res = await handler(await self.__getState())
       if tokens[0] == "/end" and res.status == 200:
         await self.deloadState()
@@ -106,7 +106,7 @@ class Client():
     """Saves the cached PlayerManager to the Database and removes it from memory.
     """
     async with self.__getManagerLock():
-      if self.players == None:
+      if self.players is None:
         return
       await self.__syncPlayers()
       self.players = None
@@ -116,7 +116,7 @@ class Client():
     """Saves the cached SettingsManager to the Database and removes it from memory.
     """
     async with self.__getManagerLock():
-      if self.settings == None:
+      if self.settings is None:
         return
       await self.__syncSettings()
       self.settings = None
@@ -132,7 +132,7 @@ class Client():
   async def stopSync(self) -> None:
     """Stops the `__sync()` Task for this Client.
     """
-    if self.__syncTask == None:
+    if self.__syncTask is None:
       return
     self.__syncTask.cancel()
     try:
@@ -150,11 +150,12 @@ class Client():
     Returns:
       PlayerManager: The current PlayerManager for this client.
     """
-    if self.players != None:
+    if self.players is not None:
       return self.players
     allPlayers:dict[str,set[str]] = {}
     activePlayers = set()
-    for name, is_active, alias in await Database.fetchAll(
+    db = Connector()
+    for name, is_active, alias in await db.fetchAll(
     """SELECT p.player_name, p.is_active, a.alias_name 
     FROM players AS p LEFT JOIN aliases AS a 
     ON a.guild_id = p.guild_id AND a.player_name = p.player_name 
@@ -164,6 +165,7 @@ class Client():
       allPlayers[name].add(alias)
       if is_active:
         activePlayers.add(name)
+    await db.disconnect()
     self.players = PlayerManager(allPlayers, activePlayers)
     return self.players
   # End of __getPlayers()
@@ -175,15 +177,17 @@ class Client():
     Returns:
       SettingsManager: The current SettingsManager for this client.
     """
-    if self.settings != None:
+    if self.settings is not None:
       return self.settings
     rulesets:dict[str,Ruleset] = {}
     activeRuleset = "Default"
-    for name, isActive, roundLimit, gameType, allowAliases, quotesChannel, scrapeFrom, scrapeTo in await Database.fetchAll(
+    db = Connector()
+    for name, isActive, roundLimit, gameType, allowAliases, quotesChannel, scrapeFrom, scrapeTo in await db.fetchAll(
     "SELECT * FROM rulesets WHERE guild_id = %s", (self.ID,)):
       rulesets[name] = Ruleset(quotesChannel, name, roundLimit, GameType(gameType), allowAliases, scrapeFrom, scrapeTo)
       if isActive:
         activeRuleset = name
+    await db.disconnect()
     self.settings = SettingsManager(rulesets, activeRuleset)
     return self.settings
   # End of __getSettings()
@@ -194,7 +198,7 @@ class Client():
     Returns:
       StateManager: The current StateManager for this Client.
     """
-    if self.state != None:
+    if self.state is not None:
       return self.state
     self.state = StateManager(self.ID, await (await self.__getSettings()).getActiveRuleset(), await (await self.__getPlayers()).getActivePlayers())
     await self.deloadPlayers()
@@ -205,7 +209,7 @@ class Client():
   async def __syncPlayers(self) -> None:
     """Updates the database with the changes made to the cache PlayerManager object. 
     """
-    if self.players == None:
+    if self.players is None:
       return
     # Serialise PlayerManager Object
     playerVals = []
@@ -216,26 +220,29 @@ class Client():
         for alias in aliases:
           aliasVals.append((self.ID, alias, name))
       # Update Database
-      await Database.execute("DELETE FROM players WHERE guild_id = %s", (self.ID,), commit=False)
+      db = Connector()
+      await db.execute("DELETE FROM players WHERE guild_id = %s", (self.ID,), commit=False)
       if playerVals != []:
-        await Database.executeMany("""INSERT INTO players 
+        await db.executeMany("""INSERT INTO players 
         (guild_id, player_name, is_active) 
         VALUES (%s, %s, %s);""", playerVals, False)
       if aliasVals != []:
-        asyncio.ensure_future(Database.executeMany("""INSERT INTO aliases 
+        await db.executeMany("""INSERT INTO aliases 
         (guild_id, alias_name, player_name) 
-        VALUES (%s, %s, %s);""", aliasVals))
+        VALUES (%s, %s, %s);""", aliasVals)
+      await db.disconnect()
       self.__playersSynced = True
   # End of __syncPlayers()
 
   async def __syncSettings(self) -> None:
     """Updates the database with the changes made to the cache SettingsManager object. 
     """
-    if self.settings == None:
+    if self.settings is None:
       return
     # Serialise Settings Object
     rulesetVals = []
     async with self.settings.getLock():
+      db = Connector()
       for name, ruleset in self.settings.rulesets.items():
         rulesetVals.append((
           self.ID, 
@@ -249,10 +256,11 @@ class Client():
           ruleset.scrapeTo
         ))
       # Update Database
-      await Database.execute("DELETE FROM rulesets WHERE guild_id = %s;", (self.ID,), commit=False)
-      asyncio.ensure_future(Database.executeMany("""INSERT INTO rulesets 
+      await db.execute("DELETE FROM rulesets WHERE guild_id = %s;", (self.ID,), commit=False)
+      await db.executeMany("""INSERT INTO rulesets 
       (guild_id, ruleset_name, is_active, round_limit, game_type, strict_names, channel_id, scrape_from, scrape_to) 
-      VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s);""", rulesetVals))
+      VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s);""", rulesetVals)
+      await db.disconnect()
       self.__settingsSynced = True
   # End of __syncSettings()
 
@@ -270,7 +278,7 @@ class Client():
   # End of __sync()
 
   def __getManagerLock(self) -> asyncio.Lock:
-    if self.__managerLock == None:
+    if self.__managerLock is None:
       self.__managerLock = asyncio.Lock()
     return self.__managerLock
   # End of __getManagerLock()

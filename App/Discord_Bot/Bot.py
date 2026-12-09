@@ -7,8 +7,9 @@ from typing import Any, Sequence, overload
 from discord.message import Message
 from dotenv import load_dotenv
 
-from App.Database import Database
+from App.Database.Connector import Connector
 from App.Discord_Bot import *
+from App.Discord_Bot.Client import Client
 from App.Helpers import stringifyArray
 
 ## CLASSES ##
@@ -37,7 +38,7 @@ class Bot(discord.Client):
     Returns:
       asyncio.Lock: The lock that ensures the cache is not modified concurrently.
     """
-    if self.__cacheLock == None:
+    if self.__cacheLock is None:
       self.__cacheLock = asyncio.Lock()
     return self.__cacheLock
   # End of __getCacheLock()
@@ -52,7 +53,7 @@ class Bot(discord.Client):
   async def close(self) -> None:
     """Stops the `__checkCache()` Task and closes the connection with the Discord Bot.
     """
-    if self.__cacheLoop != None:
+    if self.__cacheLoop is not None:
       self.__cacheLoop.cancel()
       try:
         await self.__cacheLoop
@@ -75,7 +76,7 @@ class Bot(discord.Client):
       message (Message): the message received from the discord server.
     """
     # Ignore own messages
-    if self.user != None and message.author.id == self.user.id:
+    if self.user is not None and message.author.id == self.user.id:
       return
     
     print("Received Message:", " "*4, message) 
@@ -90,7 +91,7 @@ class Bot(discord.Client):
     message.content = message.content[commandIndex:]
 
     # Delegate to client
-    if message.guild == None:
+    if message.guild is None:
       raise Exception("Guild could not be retrieved.")
 
     await (await self.cacheClient(message.guild.id)).on_message(message)
@@ -102,7 +103,9 @@ class Bot(discord.Client):
     Args:
       clientID (int): The ID of the client to store in the game's database. Should be the same as the guild ID provided by discord.
     """
-    await Database.execute("INSERT INTO clients (guild_id, last_activity) VALUES (%s, %s)", (clientID, time()))
+    db = Connector()
+    await db.execute("INSERT INTO clients (guild_id, last_activity) VALUES (%s, %s)", (clientID, time()))
+    await db.disconnect()
   # End of storeClient()
 
   async def deleteClient(self, clientID:int) -> None:
@@ -112,7 +115,9 @@ class Bot(discord.Client):
     Args:
       clientID (int): The ID of the client to remove from the game's database. Should be the same as the guild ID provided by discord.
     """
-    await Database.execute("DELETE FROM clients WHERE guild_id = %s;", (clientID,))
+    db = Connector()
+    await db.execute("DELETE FROM clients WHERE guild_id = %s;", (clientID,))
+    await db.disconnect()
     async with self.getCacheLock():    
       self.clientCache.pop(clientID, None) # Remove from cache as well
   # End of deleteClient()
@@ -144,7 +149,9 @@ class Bot(discord.Client):
       await self.clientCache[clientID].deloadState()
       await self.clientCache[clientID].deloadSettings()
       await self.clientCache[clientID].deloadPlayers()
-      await Database.execute("UPDATE clients SET last_activity = %s WHERE guild_id = %s", (self.clientCache[clientID].lastActivity, clientID))
+      db = Connector()
+      await db.execute("UPDATE clients SET last_activity = %s WHERE guild_id = %s", (self.clientCache[clientID].lastActivity, clientID))
+      await db.disconnect()
       self.clientCache.pop(clientID)
   # End of uncacheClient()
 
@@ -177,7 +184,11 @@ class Bot(discord.Client):
     Returns:
       list[int]: All the IDs of the clients in the database
     """
-    return [id[0] for id in await Database.fetchAll("SELECT guild_id FROM clients")]
+    db = Connector()
+    try:
+      return [id[0] for id in await db.fetchAll("SELECT guild_id FROM clients")]
+    finally:
+      await db.disconnect()
   # End of listClients()
 
   ## PRIVATE METHODS ##
@@ -186,7 +197,7 @@ class Bot(discord.Client):
     """
     if load_dotenv():
       API_KEY = getenv("DISCORD_API_KEY")
-      if API_KEY == None:
+      if API_KEY is None:
         raise NameError("DISCORD_API_KEY not found in .env file.")
       self.API_KEY = API_KEY
       return

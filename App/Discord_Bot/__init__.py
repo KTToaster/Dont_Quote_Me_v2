@@ -1,8 +1,3 @@
-## IMPORTS ##
-import asyncio
-
-from App.Discord_Bot.Client import Client
-
 ## CONSTANTS ##
 CACHE_LENGTH:int = 32                   # The maximum number of clients stored in the clientCache Object.
 CACHE_TIMEOUT:int = 600                 # The maximum number of seconds to keep an unused client in the clientCache object.

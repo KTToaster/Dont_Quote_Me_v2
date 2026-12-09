@@ -37,7 +37,7 @@ class PlayerManager():
     Returns:
       asyncio.Lock: The lock that ensures the PlayerManager Object is not modified concurrently. 
     """
-    if self.__lock == None:
+    if self.__lock is None:
       self.__lock = asyncio.Lock()
     return self.__lock
   # End of getLock()

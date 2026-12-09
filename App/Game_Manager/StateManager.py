@@ -37,7 +37,7 @@ class StateManager():
     Returns:
       asyncio.Lock: The lock that ensures the StateManager Object is not modified concurrently. 
     """
-    if self.__lock == None:
+    if self.__lock is None:
       self.__lock = asyncio.Lock()
     return self.__lock
   # End of getLock()
@@ -49,7 +49,7 @@ class StateManager():
       Response: Whether or not the operation was successful, and a message that can be returned to the user.
     """
     async with self.getLock():
-      if(self.settings.quotesChannel == None):
+      if(self.settings.quotesChannel is None):
         return Response(Status.FAILED_DEPENDENCY, "Cannot get quotes as the Quote Channel is undefined. Use /help settings for more information.")
 
       self.roundNumber += 1
@@ -57,7 +57,7 @@ class StateManager():
         return self.__endGame()
 
       quote = self.scraper.popQuote()
-      if quote == None:
+      if quote is None:
         return self.__endGame()
       
       res = Response(Status.OK, self.__lastQuoteToString() + f"Round {self.roundNumber}:\n\"" + quote.quote + "\"")
@@ -81,9 +81,9 @@ class StateManager():
       str: The formatted string constructed from the last quote's details.
     """
     lastDetails = ""
-    if self.lastQuote != None:
+    if self.lastQuote is not None:
       lastDetails += "Player: " + self.lastQuote.quoted + "\n"
-      if self.lastQuote.context != None:
+      if self.lastQuote.context is not None:
         lastDetails += "Context: " + self.lastQuote.context + "\n"
       lastDetails += "Sent: " + datetime.fromtimestamp(self.lastQuote.sent).strftime('%Y-%m-%d %H:%M:%S') + "\n\n"
     return lastDetails

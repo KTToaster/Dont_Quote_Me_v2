@@ -19,7 +19,7 @@ class SettingsManager():
   ## CONSTRUCTOR ##
   def __init__(self, rulesets:dict[str,Ruleset]|None=None, activeRuleset:str="Default"):
     self.__lock = None
-    if rulesets == None:
+    if rulesets is None:
       rulesets = {"Default": Ruleset(name="Default")}
     self.rulesets = rulesets
 
@@ -35,7 +35,7 @@ class SettingsManager():
     Returns:
       asyncio.Lock: The lock that ensures the SettingsManager Object is not modified concurrently. 
     """
-    if self.__lock == None:
+    if self.__lock is None:
       self.__lock = asyncio.Lock()
     return self.__lock
   # End of getLock()
@@ -58,7 +58,7 @@ class SettingsManager():
       Response: Whether or not the operation was successful, and a message that can be returned to the user.
     """
     async with self.getLock():
-      if name == None or name == "":
+      if name is None or name == "":
         self.rulesets[self.activeRuleset] = self.__getActiveRuleset()
         return Response(Status.OK, f"Updated \"{self.activeRuleset}\" to current rules.")
       if not name in self.rulesets and len(self.rulesets)+1 > MAX_RULESETS:
@@ -135,7 +135,7 @@ class SettingsManager():
     Returns:
       Response: Whether or not the operation was successful, and a message that can be returned to the user.
     """
-    if pattern == None or pattern == "":
+    if pattern is None or pattern == "":
       async with self.getLock():
         return Response(Status.OK, self.__getActiveRuleset().toString())
     message = ""
@@ -168,7 +168,7 @@ class SettingsManager():
       Response: Whether or not the operation was successful, and a message that can be returned to the user.
     """
     async with self.getLock():
-      if limit == None or limit < 0:
+      if limit is None or limit < 0:
         self.__getActiveRuleset().roundLimit = -1
         return Response(Status.OK, "Removed round Limit")
       self.__getActiveRuleset().roundLimit = limit
@@ -197,7 +197,7 @@ class SettingsManager():
       Response: Whether or not the operation was successful, and a message that can be returned to the user.
     """
     async with self.getLock():
-      if scrapeFrom == None:
+      if scrapeFrom is None:
         self.__getActiveRuleset().scrapeFrom = -1
         return Response(Status.OK, "Scraping from 0000-01-01 00:00:00")
       self.__getActiveRuleset().scrapeFrom = scrapeFrom
@@ -212,7 +212,7 @@ class SettingsManager():
       Response: Whether or not the operation was successful, and a message that can be returned to the user.
     """
     async with self.getLock():
-      if scrapeTo == None:
+      if scrapeTo is None:
         self.__getActiveRuleset().scrapeTo = -1
         return Response(Status.OK, "Scraping to 9999-12-31 23:59:59")
       self.__getActiveRuleset().scrapeTo = scrapeTo
