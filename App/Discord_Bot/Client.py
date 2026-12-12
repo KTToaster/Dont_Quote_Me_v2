@@ -1,18 +1,17 @@
 ## IMPORTS ##
 import shlex
 import asyncio
+from discord import Guild
 from discord.abc import MessageableChannel
 from discord.message import Message
-from discord.channel import TextChannel
 from time import time
 
 from App.Command_Manager.Help_Registry import HELP_REGISTER, _help
 from App.Command_Manager.Player_Registry import PLAYER_REGISTER
 from App.Command_Manager.Settings_Registry import SETTINGS_REGISTER
 from App.Command_Manager.State_Registry import STATE_REGISTER
-from App.Database.Connector import Connector
+from App.Database.MySQLClient import MySQLClient
 from App.Discord_Bot import SYNC_TIMER
-from App.Discord_Bot.Scraper import Scraper
 from App.Game_Manager.SettingsManager import Ruleset, SettingsManager
 from App.Game_Manager.PlayerManager import PlayerManager
 from App.Game_Manager.StateManager import StateManager
@@ -24,7 +23,7 @@ class Client():
   """Handles communication for a specific guild/Discord server.
   """
   ## VALUES ##
-  ID:int                                # The ID of the guild that is being communicated with.
+  guild:Guild                           # The guild object that this Client is managing.
   players:PlayerManager | None          # The object that handles the players for this guild.
   settings:SettingsManager | None       # The object that handles the settings for this guild.
   state:StateManager | None             # The object that handles the game state for this guild.
@@ -36,12 +35,14 @@ class Client():
 
 
   ## CONSTRUCTOR ##
-  def __init__(self, id:int):
+  def __init__(self, guild:Guild|None):
     """Creates a Client Object.
     Args:
       id (int): The ID of the guild that is being communicated with.
     """
-    self.ID = id
+    if guild is None:
+      raise AttributeError("Guild cannot be None.")
+    self.guild = guild
     self.players = None
     self.settings = None
     self.state = None
@@ -51,7 +52,7 @@ class Client():
     self.__settingsSynced = True
     
     if self.__syncTask is None or self.__syncTask.done():
-      self.__syncTask = asyncio.create_task(self.__sync(), name=f"sync_{self.ID}")
+      self.__syncTask = asyncio.create_task(self.__sync(), name=f"sync_{self.guild.id}")
   # End of __init__()
   
   ## PUBLIC METHODS ##
@@ -154,12 +155,12 @@ class Client():
       return self.players
     allPlayers:dict[str,set[str]] = {}
     activePlayers = set()
-    db = Connector()
+    db = MySQLClient()
     for name, is_active, alias in await db.fetchAll(
     """SELECT p.player_name, p.is_active, a.alias_name 
     FROM players AS p LEFT JOIN aliases AS a 
     ON a.guild_id = p.guild_id AND a.player_name = p.player_name 
-    WHERE p.guild_id = %s""", (self.ID,)):
+    WHERE p.guild_id = %s""", (self.guild.id,)):
       if name not in allPlayers:
         allPlayers[name] = {name}
       allPlayers[name].add(alias)
@@ -181,9 +182,9 @@ class Client():
       return self.settings
     rulesets:dict[str,Ruleset] = {}
     activeRuleset = "Default"
-    db = Connector()
+    db = MySQLClient()
     for name, isActive, roundLimit, gameType, allowAliases, quotesChannel, scrapeFrom, scrapeTo in await db.fetchAll(
-    "SELECT * FROM rulesets WHERE guild_id = %s", (self.ID,)):
+    "SELECT * FROM rulesets WHERE guild_id = %s", (self.guild.id,)):
       rulesets[name] = Ruleset(quotesChannel, name, roundLimit, GameType(gameType), allowAliases, scrapeFrom, scrapeTo)
       if isActive:
         activeRuleset = name
@@ -200,7 +201,7 @@ class Client():
     """
     if self.state is not None:
       return self.state
-    self.state = StateManager(self.ID, await (await self.__getSettings()).getActiveRuleset(), await (await self.__getPlayers()).getActivePlayers())
+    self.state = StateManager(self.guild, await (await self.__getSettings()).getActiveRuleset(), await (await self.__getPlayers()).getActivePlayers())
     await self.deloadPlayers()
     await self.deloadSettings()
     return self.state
@@ -216,12 +217,12 @@ class Client():
     aliasVals = []
     async with self.players.getLock():
       for name, aliases in self.players.allPlayers.items():
-        playerVals.append((self.ID, name, name in self.players.activePlayers))
+        playerVals.append((self.guild.id, name, name in self.players.activePlayers))
         for alias in aliases:
-          aliasVals.append((self.ID, alias, name))
+          aliasVals.append((self.guild.id, alias, name))
       # Update Database
-      db = Connector()
-      await db.execute("DELETE FROM players WHERE guild_id = %s", (self.ID,), commit=False)
+      db = MySQLClient()
+      await db.execute("DELETE FROM players WHERE guild_id = %s", (self.guild.id,), commit=False)
       if playerVals != []:
         await db.executeMany("""INSERT INTO players 
         (guild_id, player_name, is_active) 
@@ -242,10 +243,10 @@ class Client():
     # Serialise Settings Object
     rulesetVals = []
     async with self.settings.getLock():
-      db = Connector()
+      db = MySQLClient()
       for name, ruleset in self.settings.rulesets.items():
         rulesetVals.append((
-          self.ID, 
+          self.guild.id, 
           name, 
           name==self.settings.activeRuleset, 
           ruleset.roundLimit, 
@@ -256,7 +257,7 @@ class Client():
           ruleset.scrapeTo
         ))
       # Update Database
-      await db.execute("DELETE FROM rulesets WHERE guild_id = %s;", (self.ID,), commit=False)
+      await db.execute("DELETE FROM rulesets WHERE guild_id = %s;", (self.guild.id,), commit=False)
       await db.executeMany("""INSERT INTO rulesets 
       (guild_id, ruleset_name, is_active, round_limit, game_type, strict_names, channel_id, scrape_from, scrape_to) 
       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s);""", rulesetVals)

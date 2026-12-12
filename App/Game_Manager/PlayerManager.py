@@ -52,7 +52,7 @@ class PlayerManager():
     """
     async with self.getLock():
       # Check player can be added
-      if self.__matchPlayers(player, False, True):
+      if self.matchPlayers(self.allPlayers, player, False, True):
         return Response(Status.BAD_REQUEST, f"Cannot add player as a player already has this name.")
       if len(self.allPlayers) > MAX_ACTIVE_PLAYERS:
         return Response(Status.FORBIDDEN, f"Maximum number of players reached. Max: {MAX_PLAYERS}.")
@@ -101,7 +101,7 @@ class PlayerManager():
       message = ""
 
       # Find players matching the pattern
-      for player in self.__matchPlayers(pattern, "strict" in flags, "raw" in flags):
+      for player in self.matchPlayers(self.allPlayers, pattern, "strict" in flags, "raw" in flags):
         self.activePlayers.add(player)
         message += f"Added \"{player}\" to the next session.\n"
 
@@ -121,7 +121,7 @@ class PlayerManager():
     async with self.getLock():
       message = ""
       # Find players matching the pattern
-      for player in self.__matchPlayers(pattern, "strict" in flags, "raw" in flags):
+      for player in self.matchPlayers(self.allPlayers, pattern, "strict" in flags, "raw" in flags):
         # Remove Players
         self.allPlayers.pop(player)
         if player in self.activePlayers:
@@ -167,7 +167,7 @@ class PlayerManager():
     """
     async with self.getLock():
       message = ""
-      for player in self.__matchPlayersActive(pattern, "strict" in flags, "raw" in flags):
+      for player in self.matchPlayers(self.__getActivePlayers(), pattern, "strict" in flags, "raw" in flags):
         self.activePlayers.remove(player)
         message += f"Removed {player}.\n"
       if(message == ""):
@@ -199,7 +199,7 @@ class PlayerManager():
     """
     async with self.getLock():
       message = ""
-      for player in self.__matchPlayers(pattern, "strict" in flags, "raw" in flags):
+      for player in self.matchPlayers(self.allPlayers, pattern, "strict" in flags, "raw" in flags):
         message += f"{player}: {"Active" if player in self.activePlayers else "Inactive"}\n"
         message += f"AKA: {stringifyArray(self.allPlayers[player])}\n\n"
 
@@ -208,8 +208,8 @@ class PlayerManager():
       return Response(Status.OK, message)
   # End of inspectPlayer()
 
-  ## PRIVATE METHODS ##
-  def __matchPlayers(self, pattern:str, strict:bool=False, raw:bool=False) -> set[str]:
+  @staticmethod
+  def matchPlayers(players:dict[str,set[str]], pattern:str, strict:bool=False, raw:bool=False) -> set[str]:
     """Finds the players that match a given pattern (Case insensitive).
     Args:
       pattern (str): The pattern to match a name or alias to. Supports * and ? wildcards (see fnmatch).
@@ -222,47 +222,29 @@ class PlayerManager():
 
     if strict: # Search for names in keys
       if raw:
-        return {name.lower() for name in self.allPlayers if name.lower == pattern}
-      return {name.lower() for name in self.allPlayers if fnmatch(name.lower(), pattern)}
+        return {name.lower() for name in players if name.lower == pattern}
+      return {name.lower() for name in players if fnmatch(name.lower(), pattern)}
 
     # Search for names in alias
-    players = set()
-    for name, aliases in self.allPlayers.items():
+    matches = set()
+    for name, aliases in players.items():
       if raw:
         if any(alias.lower() == pattern for alias in aliases):
-          players.add(name)
+          matches.add(name)
       elif any(fnmatch(alias.lower(), pattern) for alias in aliases):
-        players.add(name)
-    return players
-  # End of __matchPlayers()
+        matches.add(name)
+    return matches
+  # End of matchPlayers()
 
-  def __matchPlayersActive(self, pattern:str, strict:bool=False, raw:bool=False) -> set[str]:
-    """Finds the active players that match a given pattern (Case insensitive).
-    Args:
-      pattern (str): The pattern to match a name or alias to. Supports * and ? wildcards (see fnmatch).
-      strict (bool): Whether or not to only match against names, not aliases. Defaults to False.
-      raw (bool): Whether or not to treat the pattern as a raw string. Defaults to False.
-    Returns:
-      list[str]: The names (dict keys) of all matching players.
-    """
-    pattern = pattern.lower() 
-    activePlayers = self.__getActivePlayers()
+  @staticmethod
+  def getPlayerFromAlias(players:dict[str,set[str]], alias:str, strict:bool=False) -> str | None:
+    for name, aliases in players.items():
+      if any(a.lower() == alias for a in aliases):
+        return name
+    return None
+  # End of getPlayerFromAlias
 
-    if strict: # Search for names in keys
-      if raw:
-        return {name.lower() for name in activePlayers if name.lower == pattern}
-      return {name.lower() for name in activePlayers if fnmatch(name.lower(), pattern)}
-
-    players = set()
-    for name, aliases in activePlayers.items():
-      if raw:
-        if any(alias.lower() == pattern for alias in aliases):
-          players.add(name)
-      elif any(fnmatch(alias.lower(), pattern) for alias in aliases):
-        players.add(name)
-    return players
-  # End of __matchPlayersActive()
-
+  ## PRIVATE METHODS ##
   def __getActivePlayers(self) -> dict[str,set[str]]:
     """A private version of `getActivePlayers()`, allowing the method to take place without requiring a lock.
     Returns:

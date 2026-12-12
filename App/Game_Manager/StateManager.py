@@ -2,6 +2,8 @@
 import asyncio
 from datetime import datetime
 
+from discord import Guild
+
 from App.Discord_Bot.Scraper import Scraper
 from App.Game_Manager.SettingsManager import Ruleset
 from App.Helpers.Quote import Quote
@@ -20,15 +22,15 @@ class StateManager():
   __lock:asyncio.Lock | None      # The lock that ensures the StateManager Object is not modified concurrently.  
 
   ## CONSTRUCTOR ##
-  def __init__(self, guild_id:int, settings:Ruleset, players:dict[str,set[str]]):
+  def __init__(self, guild:Guild, settings:Ruleset, players:dict[str,set[str]]):
     self.lastQuote = None
     self.settings = settings
     self.players = players
     self.roundNumber = 0
-    self.scraper = Scraper(guild_id)
+    self.scraper = Scraper(guild, self.settings, self.players)
     self.__lock = None
     # TODO: check if there are quotes in the SQLlite DB before scraping new ones.
-    self.scraper.scrapeQuotes(self.settings, self.players)
+    # self.scraper.scrapeQuotes()
   # End of __init__()
   
   ## ACCESSORS ##
@@ -56,14 +58,25 @@ class StateManager():
       if self.roundNumber > self.settings.roundLimit:
         return self.__endGame()
 
-      quote = self.scraper.popQuote()
+      quote = await self.scraper.popQuote()
       if quote is None:
         return self.__endGame()
       
       res = Response(Status.OK, self.__lastQuoteToString() + f"Round {self.roundNumber}:\n\"" + quote.quote + "\"")
       self.lastQuote = quote
       return res
-  # End of nextRound()q
+  # End of nextRound()
+
+  async def showContext(self) -> Response:
+    """Returns the context of the most recently returned quote.
+    Returns:
+      Response: Whether or not the operation was successful, and a message that can be returned to the user.
+    """
+    async with self.getLock():
+      if self.lastQuote is not None:
+        return Response(Status.OK, self.lastQuote.context)
+      return Response(Status.FAILED_DEPENDENCY, "No quote to get the context of.")
+  # End of showContext()
   
   async def endGame(self) -> Response:
     """Ends the current game, resetting the available quotes.

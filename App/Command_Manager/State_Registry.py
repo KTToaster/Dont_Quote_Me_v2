@@ -16,6 +16,16 @@ async def _play(state:StateManager) -> Response:
   return await state.play()
 # End of _play()
 
+async def _showContext(state:StateManager) -> Response:
+  """Registers the `StateManager.showContext()` command.
+  Args:
+    settings (SettingsManager): The StateManager that invokes the command.
+  Returns:
+    Response: A response consisting of a operation status code and a message that can be returned to the user.
+  """
+  return await state.showContext()
+# End of _showContext()
+
 async def _end(state:StateManager) -> Response:
   """Registers the `StateManager.endGame()` command.
   Args:
@@ -30,5 +40,6 @@ async def _end(state:StateManager) -> Response:
 STATE_REGISTER: dict[str,Callable[[StateManager], Coroutine[Any, Any, Response]]] = {
   "/play": _play,
   "/next": _play,
+  "/context": _showContext,
   "/end": _end
 }

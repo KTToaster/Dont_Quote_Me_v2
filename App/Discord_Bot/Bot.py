@@ -7,7 +7,7 @@ from typing import Any, Sequence, overload
 from discord.message import Message
 from dotenv import load_dotenv
 
-from App.Database.Connector import Connector
+from App.Database.MySQLClient import MySQLClient
 from App.Discord_Bot import *
 from App.Discord_Bot.Client import Client
 from App.Helpers import stringifyArray
@@ -46,7 +46,7 @@ class Bot(discord.Client):
   ## PARENT METHODS ##
   async def setup_hook(self) -> None:
     if self.__cacheLoop is None or self.__cacheLoop.done():
-        self.__cacheLoop = asyncio.create_task(self.__checkCache(), name="cacheLoop")
+      self.__cacheLoop = asyncio.create_task(self.__checkCache(), name="cacheLoop")
     return await super().setup_hook()
   # End of setup_hook
 
@@ -103,7 +103,7 @@ class Bot(discord.Client):
     Args:
       clientID (int): The ID of the client to store in the game's database. Should be the same as the guild ID provided by discord.
     """
-    db = Connector()
+    db = MySQLClient()
     await db.execute("INSERT INTO clients (guild_id, last_activity) VALUES (%s, %s)", (clientID, time()))
     await db.disconnect()
   # End of storeClient()
@@ -115,7 +115,7 @@ class Bot(discord.Client):
     Args:
       clientID (int): The ID of the client to remove from the game's database. Should be the same as the guild ID provided by discord.
     """
-    db = Connector()
+    db = MySQLClient()
     await db.execute("DELETE FROM clients WHERE guild_id = %s;", (clientID,))
     await db.disconnect()
     async with self.getCacheLock():    
@@ -132,10 +132,10 @@ class Bot(discord.Client):
     async with self.getCacheLock():
       if clientID not in self.clientCache: # Check cache first to prevent wasted messages to the DB.
         if clientID in await self.listClients():
-          self.clientCache[clientID] = Client(clientID)
+          self.clientCache[clientID] = Client(self.get_guild(clientID))
         else:
           await self.storeClient(clientID)
-          self.clientCache[clientID] = Client(clientID)
+          self.clientCache[clientID] = Client(self.get_guild(clientID))
       self.clientCache[clientID].lastActivity = time()
       return self.clientCache[clientID]
   # End of cacheClient()
@@ -149,7 +149,7 @@ class Bot(discord.Client):
       await self.clientCache[clientID].deloadState()
       await self.clientCache[clientID].deloadSettings()
       await self.clientCache[clientID].deloadPlayers()
-      db = Connector()
+      db = MySQLClient()
       await db.execute("UPDATE clients SET last_activity = %s WHERE guild_id = %s", (self.clientCache[clientID].lastActivity, clientID))
       await db.disconnect()
       self.clientCache.pop(clientID)
@@ -184,7 +184,7 @@ class Bot(discord.Client):
     Returns:
       list[int]: All the IDs of the clients in the database
     """
-    db = Connector()
+    db = MySQLClient()
     try:
       return [id[0] for id in await db.fetchAll("SELECT guild_id FROM clients")]
     finally:
@@ -212,8 +212,8 @@ class Bot(discord.Client):
       overflow = (await self.getEvictionCandidates())[:-1]
       for client in overflow:
         try:
-          await self.uncacheClient(client.ID)
+          await self.uncacheClient(client.guild.id)
         except:
-          print(f"Error uncaching Client: {client.ID}.")
+          print(f"Error uncaching Client: {client.guild.id}.")
   # End of __checkCache()
 # End of Bot

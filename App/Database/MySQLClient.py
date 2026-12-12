@@ -10,7 +10,9 @@ from mysql.connector.types import MySQLConvertibleType, ParamsSequenceType
 from App.Database import *
 
 ## CLASSES ##
-class Connector:
+class MySQLClient:
+  """Handles connections and queries between the bot and the client database.
+  """
   ## VALUES ##
   __connection: sql.PooledMySQLConnection | sql.MySQLConnectionAbstract | None  # The connection to the DontQuoteMe Database.
   __password:str                                                                # The password to access the DontQuoteMe Database.
@@ -27,7 +29,7 @@ class Connector:
       if self.__connection is None or not self.__connection.is_connected():
         self.__connection = await sql.connect(**CONNECTION_DETAILS, passwd=self.__password)
       return self.__connection
-  # End of open() 
+  # End of connect() 
 
   async def disconnect(self, commit:bool=True) -> None:
     if commit:
@@ -85,7 +87,6 @@ class Connector:
       cursor.close()
   # End of fetchOne()
 
-  
   async def fetchMany(self, query:str, params:Sequence[MySQLConvertibleType] | dict[str, MySQLConvertibleType] = (), map_results:bool = False, size:int=1) -> List[Sequence[Any]]:
     """Wrapper function for `MySQLCursorAbstract.fetchmany()` that handles the full connection and execution cycle for the dontquotemeDB.
     Args:
@@ -153,7 +154,7 @@ class Connector:
         return cursor.rowcount
     finally:
       cursor.close()
-  # End of execute()
+  # End of executeMany()
 
   ## PRIVATE METHODS ##
   def __loadPassword(self) -> str:
