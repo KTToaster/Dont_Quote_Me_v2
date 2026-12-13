@@ -1,8 +1,9 @@
 from App.Command_Manager import *
+from datetime import datetime as dt
 
 class Parser():
   @staticmethod
-  def parseNameAndAliases(args:list[str]) -> tuple[str, set[str]]:
+  def parse_name_and_aliases(args:list[str]) -> tuple[str, set[str]]:
     """Parses the name of a player as the first argument, and subsequent arguments as aliases.
     Args:
       args (list[str]): The user's message in tokenised form, containing the Name and Aliases to parse.
@@ -17,10 +18,10 @@ class Parser():
       raise SyntaxError("No alias given.")
 
     return args[0], set(args[1:])
-  # End of parseNameAndAliases()
+  # End of parse_name_and_aliases()
 
   @staticmethod
-  def parseNameAndFlags(args:list[str]) -> tuple[str, set[str]]:
+  def parse_name_and_flags(args:list[str]) -> tuple[str, set[str]]:
     """Parses the name of a player as the first argument, and subsequent arguments beginning with '-' as flags.
     Stops parsing flags as soon as an invalid flag is found.
     Args:
@@ -44,10 +45,10 @@ class Parser():
         flags.add(FLAG_MAP[param])
     
     return args[0], flags
-  # End of parseNameAndFlags()
+  # End of parse_name_and_flags()
 
   @staticmethod
-  def parseNameAliasesAndFlags(args:list[str]) -> tuple[str, set[str], set[str]]:
+  def parse_all(args:list[str]) -> tuple[str, set[str], set[str]]:
     """Parses the name of a player as the first argument, subsequent arguments as aliases or flags if they begin with '-'.
     Starts parsing arguments as flags when the first flag is found. Stops parsing flags as soon as an invalid flag is found.
     Args:
@@ -77,10 +78,10 @@ class Parser():
       raise SyntaxError("No alias given.")
 
     return args[0], aliases, flags
-  # End of parseNameAliasesAndFlags()
+  # End of parse_all()
 
   @staticmethod
-  def parseNumber(args:list[str]) -> int:
+  def parse_num(args:list[str]) -> int:
     """Parses a number.
     Args:
       args (list[str]): The user's message in tokenised form, containing the Number to parse.
@@ -94,10 +95,10 @@ class Parser():
     if args[0].isdigit():
       return int(args[0])
     raise SyntaxError("Argument is not a number.")
-  # End of parseNumber()
+  # End of parse_num()
 
   @staticmethod
-  def parseDateTime(args:list[str]) -> int:
+  def parse_datetime(args:list[str]) -> float:
     """Parses a datetime into a UNIX timestamp.
     Args:
       args (list[str]): The user's message in tokenised form, containing the Datetime to parse.
@@ -106,12 +107,11 @@ class Parser():
     Returns:
       int: The unix timestamp parsed by the function.
     """
-    # TODO
     return -1
-  # End of parseDateTime()
+  # End of parse_datetime()
 
   @staticmethod
-  def parseBoolean(args:list[str]) -> bool:
+  def parse_bool(args:list[str]) -> bool:
     """Parses a boolean value.
     Args:
       args (list[str]): The user's message in tokenised form, containing the Boolean to parse.
@@ -126,5 +126,5 @@ class Parser():
     elif args[0] in FALSE_KEYWORDS:
       return False
     raise SyntaxError("Argument is not a boolean expression.")
-  # End of parseBoolean()
+  # End of parse_bool()
 # End of Parser

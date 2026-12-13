@@ -33,11 +33,11 @@ class Response():
   status:Status   # The code that the operation responds with.
   message:Any=""  # The message attached to the code.
 
-  def responseString(self) -> str:
+  def to_string(self) -> str:
     """Formats the response to show both the code and the message.
     Returns:
       str: The formatted response.
     """
     return f"{self.status}: {self.message}"
-  # End of responseString()
+  # End of to_string()
 # End of Response

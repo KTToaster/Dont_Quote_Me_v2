@@ -40,7 +40,7 @@ class SQLiteClient():
     return self.__connection
   # End of connect()   
   
-  def fetchAll(self, sql:str, parameters:sql._Parameters = ()) -> list[Any]:
+  def fetch_all(self, sql:str, parameters:sql._Parameters = ()) -> list[Any]:
     try:
       conn = self.connect()
       cursor = conn.cursor()
@@ -48,9 +48,9 @@ class SQLiteClient():
       return cursor.fetchall()
     finally:
       cursor.close()
-  # End of fetchAll()
+  # End of fetch_all()
 
-  def fetchOne(self, sql:str, parameters:sql._Parameters = ()) -> Any:
+  def fetch_one(self, sql:str, parameters:sql._Parameters = ()) -> Any:
     try:
       conn = self.connect()
       cursor = conn.cursor()
@@ -58,9 +58,9 @@ class SQLiteClient():
       return cursor.fetchone()
     finally:
       cursor.close()
-  # End of fetchOne()
+  # End of fetch_one()
 
-  def fetchMany(self, sql:str, parameters:sql._Parameters = (), size:int=1) -> list[Any]:
+  def fetch_many(self, sql:str, parameters:sql._Parameters = (), size:int=1) -> list[Any]:
     try:
       conn = self.connect()
       cursor = conn.cursor()
@@ -68,7 +68,7 @@ class SQLiteClient():
       return cursor.fetchmany(size)
     finally:
       cursor.close()
-  # End of fetchMany()
+  # End of fetch_many()
 
   def execute(self, query:str, parameters:sql._Parameters=(), commit:bool=True) -> int:
     """Wrapper function for `Connection.execute()` and `Cursor.commit()` that handles the full connection and execution cycle for the dontquotemeDB.
@@ -93,7 +93,7 @@ class SQLiteClient():
       cursor.close()
   # End of execute()
 
-  def executeMany(self, query:str, parameters:Iterable[sql._Parameters], commit:bool=True) -> int:
+  def execute_many(self, query:str, parameters:Iterable[sql._Parameters], commit:bool=True) -> int:
     """Wrapper function for `Connection.executemany()` and `Cursor.commit()` that handles the full connection and execution cycle for the dontquotemeDB.
     Args:
       query: Operation to be executed.
@@ -113,5 +113,5 @@ class SQLiteClient():
         return cursor.rowcount
     finally:
       cursor.close()
-  # End of executeMany()
+  # End of execute_many()
 # End of SQLiteClient

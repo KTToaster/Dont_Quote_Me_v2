@@ -20,7 +20,7 @@ class MySQLClient:
   ## CONSTRUCTOR ##
   def __init__(self):
     self.__connection = None
-    self.__password = self.__loadPassword()
+    self.__password = self.__load_password()
   # End of __init__()
 
   ## PUBLIC METHODS ##
@@ -45,7 +45,7 @@ class MySQLClient:
     await self.__connection.commit()
   # End of commit()
 
-  async def fetchAll(self, query:str, params:Sequence[MySQLConvertibleType] | dict[str, MySQLConvertibleType] = (), map_results:bool = False) -> Sequence[tuple[Any, ...]]:
+  async def fetch_all(self, query:str, params:Sequence[MySQLConvertibleType] | dict[str, MySQLConvertibleType] = (), map_results:bool = False) -> Sequence[tuple[Any, ...]]:
     """Wrapper function for `MySQLCursorAbstract.fetchall()` that handles the full connection and execution cycle for the dontquotemeDB.
     Args:
       query (str): The Operation to be executed - it can be a single or a multi statement.
@@ -64,9 +64,9 @@ class MySQLClient:
         return await cursor.fetchall()
     finally:
       cursor.close()
-  # End of fetchAll()
+  # End of fetch_all()
   
-  async def fetchOne(self, query:str, params:Sequence[MySQLConvertibleType] | dict[str, MySQLConvertibleType] = (), map_results:bool = False) -> tuple[Any, ...] | dict[str, Any] | None:
+  async def fetch_one(self, query:str, params:Sequence[MySQLConvertibleType] | dict[str, MySQLConvertibleType] = (), map_results:bool = False) -> tuple[Any, ...] | dict[str, Any] | None:
     """Wrapper function for `MySQLCursorAbstract.fetchone()` that handles the full connection and execution cycle for the dontquotemeDB.
     Args:
       query (str): The Operation to be executed - it can be a single or a multi statement.
@@ -85,9 +85,9 @@ class MySQLClient:
         return await cursor.fetchone()
     finally:
       cursor.close()
-  # End of fetchOne()
+  # End of fetch_one()
 
-  async def fetchMany(self, query:str, params:Sequence[MySQLConvertibleType] | dict[str, MySQLConvertibleType] = (), map_results:bool = False, size:int=1) -> List[Sequence[Any]]:
+  async def fetch_many(self, query:str, params:Sequence[MySQLConvertibleType] | dict[str, MySQLConvertibleType] = (), map_results:bool = False, size:int=1) -> List[Sequence[Any]]:
     """Wrapper function for `MySQLCursorAbstract.fetchmany()` that handles the full connection and execution cycle for the dontquotemeDB.
     Args:
       query (str): The Operation to be executed - it can be a single or a multi statement.
@@ -106,7 +106,7 @@ class MySQLClient:
         return await cursor.fetchmany(size)
     finally:
       cursor.close()
-  # End of fetchMany()
+  # End of fetch_many()
 
   
   async def execute(self, query:str, params:Sequence[MySQLConvertibleType]|dict[str, MySQLConvertibleType]=(), map_results:bool=False, commit:bool=True) -> int:
@@ -133,7 +133,7 @@ class MySQLClient:
       cursor.close()
   # End of execute()
   
-  async def executeMany(self, query:str, params:Sequence[ParamsSequenceType], commit:bool=True) -> int:
+  async def execute_many(self, query:str, params:Sequence[ParamsSequenceType], commit:bool=True) -> int:
     """Wrapper function for `MySQLCursorAbstract.executemany()` and `(PooledMySQLConnection | MySQLConnectionAbstract).commit()` that handles the full connection and execution cycle for the dontquotemeDB.
     Args:
       query: Operation to be executed.
@@ -154,10 +154,10 @@ class MySQLClient:
         return cursor.rowcount
     finally:
       cursor.close()
-  # End of executeMany()
+  # End of execute_many()
 
   ## PRIVATE METHODS ##
-  def __loadPassword(self) -> str:
+  def __load_password(self) -> str:
     """Loads the database's password from the environment file.
     Raises:
       NameError: Raised when the Environment Variable cannot be found.
@@ -170,5 +170,5 @@ class MySQLClient:
     if password is None:
       raise NameError("DB_PASSWORD not found in .env file.")
     return password
-  # End of __loadPassword()
+  # End of __load_password()
 # End of Connection

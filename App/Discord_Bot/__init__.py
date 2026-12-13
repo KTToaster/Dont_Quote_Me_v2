@@ -1,6 +1,6 @@
 ## CONSTANTS ##
-CACHE_LENGTH:int = 32                   # The maximum number of clients stored in the clientCache Object.
-CACHE_TIMEOUT:int = 600                 # The maximum number of seconds to keep an unused client in the clientCache object.
+CACHE_LENGTH:int = 32                   # The maximum number of clients stored in the client_cache Object.
+CACHE_TIMEOUT:int = 600                 # The maximum number of seconds to keep an unused client in the client_cache object.
 CACHE_TIMER:int = int(CACHE_TIMEOUT/20) # The number of seconds to wait between checking the cache for timed-out objects.
 SYNC_TIMER:int = 30                     # The number of seconds to wait between synchronisation of a cached Object.
 

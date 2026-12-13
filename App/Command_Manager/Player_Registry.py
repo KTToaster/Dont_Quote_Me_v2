@@ -7,8 +7,8 @@ from App.Game_Manager.PlayerManager import PlayerManager
 from App.Helpers.Response import Response, Status
 
 ## STATIC METHODS ##
-async def _createPlayer(players:PlayerManager, args:list[str]) -> Response:
-  """Registers the `PlayerManager.createPlayer()` command.
+async def _create_player(players:PlayerManager, args:list[str]) -> Response:
+  """Registers the `PlayerManager.create_player()` command.
   Args:
     players (PlayerManager): The PlayerManager that invokes the command.
     args (list[str]): The user's message in tokenised form, indicating the name to pass into the function.
@@ -19,11 +19,11 @@ async def _createPlayer(players:PlayerManager, args:list[str]) -> Response:
     name = args[0]
   except:
     return Response(Status.BAD_REQUEST, "No Name Given.")  
-  return await players.createPlayer(name)
-# End of _createPlayer()
+  return await players.create_player(name)
+# End of _create_player()
 
-async def _createAlias(players:PlayerManager, args:list[str]) -> Response|list[Response]:
-  """Registers the `PlayerManager.createAlias()` command.
+async def _create_alias(players:PlayerManager, args:list[str]) -> Response|list[Response]:
+  """Registers the `PlayerManager.create_alias()` command.
   Args:
     players (PlayerManager): The PlayerManager that invokes the command.
     args (list[str]): The user's message in tokenised form, indicating the name, aliases and flags to pass into the function.
@@ -31,18 +31,18 @@ async def _createAlias(players:PlayerManager, args:list[str]) -> Response|list[R
     Response: A response consisting of a operation status code and a message that can be returned to the user.
   """
   try:
-    name, aliases, flags = Parser.parseNameAliasesAndFlags(args)
+    name, aliases, flags = Parser.parse_all(args)
   except SyntaxError as e:
     return Response(Status.BAD_REQUEST, e.msg)
   
   responses:list[Response] = []
   for alias in aliases:
-    responses.append(await players.createAlias(name, alias, *flags))
+    responses.append(await players.create_alias(name, alias, *flags))
   return responses
-# End of _createAlias()
+# End of _create_alias()
 
-async def _addPlayer(players:PlayerManager, args:list[str]) -> Response:
-  """Registers the `PlayerManager.addPlayer()` command.
+async def _add_player(players:PlayerManager, args:list[str]) -> Response:
+  """Registers the `PlayerManager.add_player()` command.
   Args:
     players (PlayerManager): The PlayerManager that invokes the command.
     args (list[str]): The user's message in tokenised form, indicating the name and flags to pass into the function.
@@ -50,14 +50,14 @@ async def _addPlayer(players:PlayerManager, args:list[str]) -> Response:
     Response: A response consisting of a operation status code and a message that can be returned to the user.
   """
   try:
-    name, flags = Parser.parseNameAndFlags(args)
+    name, flags = Parser.parse_name_and_flags(args)
   except SyntaxError as e:
     return Response(Status.BAD_REQUEST, e.msg)
-  return await players.addPlayer(name, *flags)          
-# End of _addPlayer()
+  return await players.add_player(name, *flags)          
+# End of _add_player()
 
-async def _deletePlayer(players:PlayerManager, args:list[str]) -> Response:
-  """Registers the `PlayerManager.deletePlayer()` command.
+async def _delete_player(players:PlayerManager, args:list[str]) -> Response:
+  """Registers the `PlayerManager.delete_player()` command.
   Args:
     players (PlayerManager): The PlayerManager that invokes the command.
     args (list[str]): The user's message in tokenised form, indicating the name and flags to pass into the function.
@@ -65,14 +65,14 @@ async def _deletePlayer(players:PlayerManager, args:list[str]) -> Response:
     Response: A response consisting of a operation status code and a message that can be returned to the user.
   """
   try:
-    name, flags = Parser.parseNameAndFlags(args)
+    name, flags = Parser.parse_name_and_flags(args)
   except SyntaxError as e:
     return Response(Status.BAD_REQUEST, e.msg)
-  return await players.deletePlayer(name, *flags)
-# End of _deletePlayer()
+  return await players.delete_player(name, *flags)
+# End of _delete_player()
 
-async def _deleteAlias(players:PlayerManager, args:list[str]) -> Response:
-  """Registers the `PlayerManager.deleteAlias()` command.
+async def _delete_alias(players:PlayerManager, args:list[str]) -> Response:
+  """Registers the `PlayerManager.delete_alias()` command.
   Args:
     players (PlayerManager): The PlayerManager that invokes the command.
     args (list[str]): The user's message in tokenised form, indicating the alias and flags to pass into the function.
@@ -80,14 +80,14 @@ async def _deleteAlias(players:PlayerManager, args:list[str]) -> Response:
     Response: A response consisting of a operation status code and a message that can be returned to the user.
   """
   try:
-    name, flags = Parser.parseNameAndFlags(args)
+    name, flags = Parser.parse_name_and_flags(args)
   except SyntaxError as e:
     return Response(Status.BAD_REQUEST, e.msg)
-  return await players.deleteAlias(name, *flags)
-# End of _deleteAlias()
+  return await players.delete_alias(name, *flags)
+# End of _delete_alias()
 
-async def _removePlayer(players:PlayerManager, args:list[str]) -> Response:
-  """Registers the `PlayerManager.removePlayer()` command.
+async def _remove_player(players:PlayerManager, args:list[str]) -> Response:
+  """Registers the `PlayerManager.remove_player()` command.
   Args:
     players (PlayerManager): The PlayerManager that invokes the command.
     args (list[str]): The user's message in tokenised form, indicating the alias and flags to pass into the function.
@@ -95,36 +95,36 @@ async def _removePlayer(players:PlayerManager, args:list[str]) -> Response:
     Response: A response consisting of a operation status code and a message that can be returned to the user.
   """
   try:
-    name, flags = Parser.parseNameAndFlags(args)
+    name, flags = Parser.parse_name_and_flags(args)
   except SyntaxError as e:
     return Response(Status.BAD_REQUEST, e.msg)
-  return await players.removePlayer(name, *flags)
-# End of _removePlayer()
+  return await players.remove_player(name, *flags)
+# End of _remove_player()
 
-async def _listPlayers(players:PlayerManager, args:list[str]) -> Response:
-  """Registers the `PlayerManager.listPlayers()` command.
+async def _list_players(players:PlayerManager, args:list[str]) -> Response:
+  """Registers the `PlayerManager.list_players()` command.
   Args:
     players (PlayerManager): The PlayerManager that invokes the command.
     args (list[str]): The user's message in tokenised form.
   Returns:
     Response: A response consisting of a operation status code and a message that can be returned to the user.
   """
-  return await players.listPlayers()
-# End of _listPlayers() 
+  return await players.list_players()
+# End of _list_players() 
 
-async def _listActive(players:PlayerManager, args:list[str]) -> Response:
-  """Registers the `PlayerManager.listActive()` command.
+async def _list_active(players:PlayerManager, args:list[str]) -> Response:
+  """Registers the `PlayerManager.list_active()` command.
   Args:
     players (PlayerManager): The PlayerManager that invokes the command.
     args (list[str]): The user's message in tokenised form.
   Returns:
     Response: A response consisting of a operation status code and a message that can be returned to the user.
   """
-  return await players.listActivePlayers()
-# End of _listActive()
+  return await players.list_active_players()
+# End of _list_active()
 
-async def _inspectPlayer(players:PlayerManager, args:list[str]) -> Response:
-  """Registers the `PlayerManager.inspectPlayer()` command.
+async def _inspect_player(players:PlayerManager, args:list[str]) -> Response:
+  """Registers the `PlayerManager.inspect_player()` command.
   Args:
     players (PlayerManager): The PlayerManager that invokes the command.
     args (list[str]): The user's message in tokenised form, indicating the name and flags to pass into the function.
@@ -132,21 +132,21 @@ async def _inspectPlayer(players:PlayerManager, args:list[str]) -> Response:
     Response: A response consisting of a operation status code and a message that can be returned to the user.
   """
   try:
-    name, flags = Parser.parseNameAndFlags(args)
+    name, flags = Parser.parse_name_and_flags(args)
   except SyntaxError as e:
     return Response(Status.BAD_REQUEST, e.msg)
-  return await players.inspectPlayer(name, *flags)
-# End of _inspectPlayer()
+  return await players.inspect_player(name, *flags)
+# End of _inspect_player()
 
 ## CONSTANTS ##
 PLAYER_REGISTER: dict[str,Callable[[PlayerManager, list[str]], Coroutine[Any,Any,Response]|Coroutine[Any,Any,Response|list[Response]]]] = {
-  "/createplayer":_createPlayer,
-  "/createalias":_createAlias,
-  "/addplayer":_addPlayer,
-  "/deleteplayer":_deletePlayer,
-  "/deletealias":_deleteAlias,
-  "/removeplayer":_removePlayer,
-  "/listplayers":_listPlayers,
-  "/listactive":_listActive,
-  "/inspectplayer":_inspectPlayer,
+  "/createplayer":_create_player,
+  "/createalias":_create_alias,
+  "/addplayer":_add_player,
+  "/deleteplayer":_delete_player,
+  "/deletealias":_delete_alias,
+  "/removeplayer":_remove_player,
+  "/listplayers":_list_players,
+  "/listactive":_list_active,
+  "/inspectplayer":_inspect_player,
 }

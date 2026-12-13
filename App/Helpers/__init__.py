@@ -1,6 +1,14 @@
+## IMPORTS ##
+import re
 from typing import Any, Iterable
 
-def stringifyArray(arr:Iterable[Any], delim:str=", ") -> str:
+## CONSTANTS ##
+QUOTE_TIMEOUT = 3600  # The number of seconds to wait before removing the cached quotes of a client.
+QUOTE_PATTERN = re.compile(r'["\'“”‘’]+(.+)["\'“”‘’]+|(.+)\s*-')
+QUOTED_PATTERN = re.compile(r'["\'“”‘’].*?["\'“”‘’]\s*-\s*(.+)$|.*?\s*-\s*(.+)$')
+
+## STATIC METHODS ##
+def stringify_array(arr:Iterable[Any], delim:str=", ") -> str:
   """Creates a string showing all the values of an array.
   Params:
     arr (list): The array to stringify.
@@ -14,4 +22,4 @@ def stringifyArray(arr:Iterable[Any], delim:str=", ") -> str:
     response += delim
   response += arr[-1]
   return response
-# End of stringifyArray()
+# End of stringify_array()

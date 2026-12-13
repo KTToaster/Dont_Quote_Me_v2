@@ -3,12 +3,12 @@
 -API_KEY:str
 -CACHE_LENGTH:int
 -CACHE_TIMEOUT:int
--clientCache:Hashmap&lt;string, Client&gt;
+-client_cache:Hashmap&lt;string, Client&gt;
 --
-+storeClient(clientID:str):Response
-+deleteClient(clientID:str):Response
-+cacheClient(clientID:str):Response
-+uncacheClient(clientID:str):Response
++store_client(client_id:str):Response
++delete_client(client_id:str):Response
++cache_client(client_id:str):Response
++uncache_client(client_id:str):Response
 +checkCache()
 -loadAPIKey()</panel_attributes><additional_attributes></additional_attributes></element><element><id>UMLClass</id><coordinates><x>620</x><y>320</y><w>260</w><h>210</h></coordinates><panel_attributes>Discord_Bot::Client
 --
@@ -17,30 +17,30 @@
 -settings:SettingsManager
 -state:StateManager
 -scraper:Scraper
--lastActivity:int
+-last_activity:int
 --
 +on_message(message:Message)
-+sendMessage(channel:string,
++send_message(channel:string,
 message:string)
 -help(params:list[string]):Response
 -sync():Response</panel_attributes><additional_attributes></additional_attributes></element><element><id>UMLClass</id><coordinates><x>620</x><y>40</y><w>260</w><h>210</h></coordinates><panel_attributes>Discord_Bot::Scraper
 --
 
 --
-+scrapeQuotes(channelID:string, 
-scrapeFrom:int, scrapeTo:int):list[Quote]
++scrape_quotes(channelID:string, 
+scrape_from:int, scrape_to:int):list[Quote]
 +storeQuote(quote:Quote):Response
 </panel_attributes><additional_attributes></additional_attributes></element><element><id>UMLClass</id><coordinates><x>940</x><y>320</y><w>260</w><h>210</h></coordinates><panel_attributes>Game_Manager::SettingsManager
 --
--roundLimit:int
--gameType:enum
+-round_limit:int
+-gamemode:enum
 -useStrictNames:boolean
--quoteChannel:string
+-quote_channel:string
 --
 +setRule(params:list[string]):Response
-+saveRuleset(params:list[string]):Response
-+loadRuleset(params:list[string]):Response
-+deleteRuleset(params:list[string[):Response</panel_attributes><additional_attributes></additional_attributes></element><element><id>UMLClass</id><coordinates><x>1270</x><y>320</y><w>260</w><h>210</h></coordinates><panel_attributes>Helper::Response
++save_ruleset(params:list[string]):Response
++load_ruleset(params:list[string]):Response
++delete_ruleset(params:list[string[):Response</panel_attributes><additional_attributes></additional_attributes></element><element><id>UMLClass</id><coordinates><x>1270</x><y>320</y><w>260</w><h>210</h></coordinates><panel_attributes>Helper::Response
 --
 -status:enum
 -message:string</panel_attributes><additional_attributes></additional_attributes></element><element><id>UMLClass</id><coordinates><x>300</x><y>40</y><w>260</w><h>210</h></coordinates><panel_attributes>Helper::Quote
@@ -52,16 +52,16 @@ scrapeFrom:int, scrapeTo:int):list[Quote]
 --
 -currentPlayers:Hashmap&lt;string,string&gt;
 --
-+createPlayer(params:list[string]):Response
-+createAlias(params:list[string]):Response
-+addPlayer(params:list[string]):Response
-+deletePlayer(params:list[string])
-+deleteAlias(params:list[string]):Response
-+removePlayer(params:list[string]):Response
++create_player(params:list[string]):Response
++create_alias(params:list[string]):Response
++add_player(params:list[string]):Response
++delete_player(params:list[string])
++delete_alias(params:list[string]):Response
++remove_player(params:list[string]):Response
 +clearPlayers():Response
 +clearAliases(params:list[string]):Response
-+listPlayers():Response
-+listActivePlayers():Response
++list_players():Response
++list_active_players():Response
 +playerDetails(params:list[string]):Response</panel_attributes><additional_attributes></additional_attributes></element><element><id>UMLClass</id><coordinates><x>940</x><y>40</y><w>260</w><h>210</h></coordinates><panel_attributes>Game_Manager::StateManager
 --
 -availableQuotes:list[Quote]
@@ -69,5 +69,5 @@ scrapeFrom:int, scrapeTo:int):list[Quote]
 -players:PlayerManager
 --
 +nextRound():Response
-+endGame():Response
++end_game():Response
 -fetchQuotes():Response</panel_attributes><additional_attributes></additional_attributes></element></diagram>
